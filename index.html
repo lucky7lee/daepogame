@@ -13,7 +13,7 @@
   <link rel="Shortcut Icon" href="favicon.ico" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <title>탱크 클래시 (Tank Clash) - 1~4인 턴제 대포 게임</title>
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link rel="stylesheet" href="style.css?v=24" />
 </head>
 <body>
   <div class="app-shell">
@@ -22,27 +22,29 @@
          GLOBAL TOP BAR (Shown on Menu / Setup / Lobby / Room)
          ========================================== -->
     <header id="global-header" class="top-header">
-      <div class="brand-box">
-        <img src="icon-192.png" onerror="this.onerror=null;this.src='icon.svg';" alt="탱크 클래시" class="brand-icon" />
-        <div class="brand-titles">
-          <span class="brand-main">Tank Clash</span>
-          <span class="brand-sub" data-i18n="brand_sub">탱크 클래시 · 1~4P BATTLE</span>
+      <div class="header-left">
+        <div class="brand-box">
+          <img src="icon-192.png" onerror="this.onerror=null;this.src='icon.svg';" alt="탱크 클래시" class="brand-icon" />
+          <div class="brand-titles">
+            <span class="brand-main">Tank Clash</span>
+            <span class="brand-sub" data-i18n="brand_sub">탱크 클래시 · 1~4P BATTLE</span>
+          </div>
         </div>
-      </div>
 
-      <div class="header-right">
         <div class="stat-pill" data-i18n-title="stat_pill_title" title="나의 멀티/싱글 통합 전적">
           <span class="s-win"><em data-i18n="stat_win_lbl">승</em> <strong id="hdr-stat-w">0</strong></span>
           <span class="s-lose"><em data-i18n="stat_lose_lbl">패</em> <strong id="hdr-stat-l">0</strong></span>
           <span class="s-rate" id="hdr-stat-r">0%</span>
         </div>
+      </div>
+
+      <div class="header-right">
         <div id="lang-selector" class="lang-switch" role="group" aria-label="Language selector">
           <button class="lang-btn active" data-lang="ko" type="button">한글</button>
           <button class="lang-btn" data-lang="en" type="button">ENG</button>
           <button class="lang-btn" data-lang="es" type="button">ESP</button>
         </div>
         <button id="btn-sound-toggle" class="icon-btn sound-on" type="button" data-i18n-title="sound_toggle_title" title="사운드 켜기/끄기">🔊</button>
-        <button id="btn-open-install" class="icon-btn hidden" type="button" data-i18n-title="install_toggle_title" title="바탕화면 바로가기 설치">📲</button>
       </div>
     </header>
 
@@ -877,25 +879,8 @@
     </div>
   </div>
 
-  <!-- ==========================================
-       SHORTCUT / PWA INSTALL MODAL
-       ========================================== -->
-  <div id="install-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card install-modal-card">
-      <img src="icon-192.png" onerror="this.onerror=null;this.src='icon.svg';" alt="탱크 클래시" class="install-preview-icon" />
-      <div class="result-badge win" data-i18n="install_badge">SHORTCUT</div>
-      <h2 class="modal-title" data-i18n="install_title">바탕화면 아이콘 추가</h2>
-      <p id="install-desc" class="modal-sub" data-i18n="install_desc">PC 바탕화면 또는 스마트폰 홈 화면에 탱크 클래시 (Tank Clash) 바로가기 아이콘을 추가할까요?</p>
-      <div id="install-guide-box" class="install-guide hidden"></div>
-      <div class="modal-actions">
-        <button id="btn-install-confirm" class="modal-btn primary" type="button" data-i18n="install_confirm">✨ 설치하기</button>
-        <button id="btn-install-later" class="modal-btn secondary" type="button" data-i18n="install_later">나중에</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="engine.js?v=23"></script>
-  <script src="i18n.js?v=23"></script>
-  <script src="game.js?v=23"></script>
+  <script src="engine.js?v=24"></script>
+  <script src="i18n.js?v=24"></script>
+  <script src="game.js?v=24"></script>
 </body>
 </html>

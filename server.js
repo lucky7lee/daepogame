@@ -8,7 +8,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
-const { execFile } = require('child_process');
 const DaepoEngine = require('./engine.js');
 
 const PORT = process.env.PORT || 3020;
@@ -28,102 +27,7 @@ const MIME_TYPES = {
 };
 
 // ==========================================
-// Windows Desktop Shortcut Check & Creation Helper
-// ==========================================
-function getShortcutScript(action, targetUrl, iconPath) {
-  if (action === 'check') {
-    return `
-      $desktop = [Environment]::GetFolderPath('Desktop')
-      $names = @('Tank Clash.lnk', 'Tank Clash.url', '탱크 클래시.lnk', '탱크 클래시.url', 'DAEPO.lnk', 'DAEPO.url', '대포대전.lnk', '대포대전.url')
-      $exists = $false
-      foreach ($n in $names) {
-        if (Test-Path (Join-Path $desktop $n)) { $exists = $true; break }
-      }
-      if ($exists) { Write-Output 'EXISTS' } else { Write-Output 'NONE' }
-    `;
-  }
-  const safeUrl = String(targetUrl || `http://localhost:${PORT}`).replace(/'/g, '');
-  const safeIcon = String(iconPath || path.join(__dirname, 'favicon.ico')).replace(/'/g, '');
-  return `
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    $lnkPath = Join-Path $desktop '탱크 클래시.lnk'
-    $wsh = New-Object -ComObject WScript.Shell
-    $sc = $wsh.CreateShortcut($lnkPath)
-    $edgePaths = @(
-      "\${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\\msedge.exe",
-      "\${env:ProgramFiles}\\Microsoft\\Edge\\Application\\msedge.exe"
-    )
-    $chromePaths = @(
-      "\${env:ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe",
-      "\${env:ProgramFiles(x86)}\\Google\\Chrome\\Application\\chrome.exe",
-      "\${env:LocalAppData}\\Google\\Chrome\\Application\\chrome.exe"
-    )
-    $browserExe = $null
-    foreach ($p in ($chromePaths + $edgePaths)) {
-      if ($p -and (Test-Path $p)) { $browserExe = $p; break }
-    }
-    if ($browserExe) {
-      $sc.TargetPath = $browserExe
-      $sc.Arguments = "--app=${safeUrl}"
-    } else {
-      $sc.TargetPath = "${safeUrl}"
-    }
-    $sc.WorkingDirectory = "${__dirname.replace(/\\/g, '\\\\')}"
-    $sc.IconLocation = "${safeIcon},0"
-    $sc.Description = "탱크 클래시 (Tank Clash) - Single & Multi"
-    $sc.Save()
-    Write-Output 'CREATED'
-  `;
-}
-
-function checkWindowsDesktopShortcut(callback) {
-  if (process.platform !== 'win32') {
-    callback(false);
-    return;
-  }
-  execFile(
-    'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', getShortcutScript('check')],
-    { timeout: 4000 },
-    (err, stdout) => {
-      if (err) {
-        callback(false);
-        return;
-      }
-      callback(String(stdout).trim().includes('EXISTS'));
-    }
-  );
-}
-
-function createWindowsDesktopShortcut(targetUrl, callback) {
-  if (process.platform !== 'win32') {
-    callback(false, 'Not Windows');
-    return;
-  }
-  const iconPath = path.join(__dirname, 'favicon.ico');
-  execFile(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-Command',
-      getShortcutScript('create', targetUrl, iconPath)
-    ],
-    { timeout: 6000 },
-    (err, stdout) => {
-      if (err) {
-        callback(false, err.message);
-        return;
-      }
-      callback(String(stdout).trim().includes('CREATED'));
-    }
-  );
-}
-
-// ==========================================
-// HTTP Static Server + Shortcut API
+// HTTP Static Server
 // ==========================================
 const server = http.createServer((req, res) => {
   const reqUrl = req.url.split('?')[0];
@@ -131,33 +35,6 @@ const server = http.createServer((req, res) => {
   if (reqUrl === '/health') {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('OK');
-    return;
-  }
-
-  if (reqUrl === '/api/shortcut-status' && req.method === 'GET') {
-    checkWindowsDesktopShortcut((exists) => {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ exists, platform: process.platform }));
-    });
-    return;
-  }
-
-  if (reqUrl === '/api/create-shortcut' && req.method === 'POST') {
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk;
-    });
-    req.on('end', () => {
-      let targetUrl = `http://localhost:${PORT}`;
-      try {
-        const parsed = JSON.parse(body || '{}');
-        if (parsed.url) targetUrl = parsed.url;
-      } catch (e) {}
-      createWindowsDesktopShortcut(targetUrl, (ok, errMsg) => {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok, error: errMsg || null }));
-      });
-    });
     return;
   }
 

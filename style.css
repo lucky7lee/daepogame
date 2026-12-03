@@ -94,12 +94,20 @@ input {
   z-index: 20;
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .brand-box {
   display: flex;
   align-items: center;
   gap: 9px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 
 .brand-icon {
@@ -151,6 +159,7 @@ input {
   border-radius: 999px;
   font-size: 0.74rem;
   white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .stat-pill em,
@@ -1930,12 +1939,6 @@ input {
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
 }
 
-.install-preview-icon {
-  width: 68px;
-  height: 68px;
-  border-radius: 16px;
-}
-
 .result-badge {
   padding: 4px 12px;
   border-radius: 999px;
@@ -2001,16 +2004,6 @@ input {
   color: #94a3b8;
   font-size: 0.73rem;
   white-space: nowrap;
-}
-
-.install-guide {
-  width: 100%;
-  background: rgba(15, 23, 42, 0.8);
-  border-radius: 10px;
-  padding: 10px;
-  font-size: 0.78rem;
-  color: #bae6fd;
-  line-height: 1.45;
 }
 
 .modal-actions {
@@ -2465,11 +2458,15 @@ input {
 
   .top-header {
     padding: 8px 9px;
-    gap: 5px;
+    gap: 6px;
+  }
+
+  .header-left {
+    gap: 6px;
   }
 
   .brand-box {
-    gap: 6px;
+    gap: 5px;
   }
 
   .brand-icon {
@@ -2904,7 +2901,13 @@ input {
    ========================================== */
 @media (max-width: 390px) {
   .top-header {
-    padding: 7px 7px;
+    padding: 7px 6px;
+    gap: 4px;
+  }
+  .header-left {
+    gap: 5px;
+  }
+  .brand-box {
     gap: 4px;
   }
   .brand-icon {

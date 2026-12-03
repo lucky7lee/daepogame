@@ -5768,83 +5768,14 @@
   }
 
   // ==========================================
-  // Shortcut & PWA Installer
+  // Clear legacy Service Worker caches (no shortcut/PWA prompt)
   // ==========================================
-  let deferredInstallPrompt = null;
-
-  function initShortcutHelper() {
-    if (isNativeAndroidApp()) {
-      const openBtn = document.getElementById('btn-open-install');
-      if (openBtn) openBtn.classList.add('hidden');
-      return;
-    }
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
-
-    const openBtn = document.getElementById('btn-open-install');
-    const modal = document.getElementById('install-modal');
-    const confirmBtn = document.getElementById('btn-install-confirm');
-    const laterBtn = document.getElementById('btn-install-later');
-    const guideBox = document.getElementById('install-guide-box');
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      if (openBtn) openBtn.classList.remove('hidden');
-    });
-
-    fetch('/api/shortcut-status')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data && data.platform === 'win32' && !data.exists) {
-          if (openBtn) openBtn.classList.remove('hidden');
-        }
-      })
+  function clearLegacyServiceWorkers() {
+    if (isNativeAndroidApp() || !('serviceWorker' in navigator)) return;
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((reg) => reg.unregister()))
       .catch(() => {});
-
-    if (openBtn) {
-      openBtn.addEventListener('click', () => {
-        guideBox.classList.add('hidden');
-        modal.classList.remove('hidden');
-      });
-    }
-
-    if (laterBtn) {
-      laterBtn.addEventListener('click', () => {
-        modal.classList.add('hidden');
-      });
-    }
-
-    if (confirmBtn) {
-      confirmBtn.addEventListener('click', async () => {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          await deferredInstallPrompt.userChoice.catch(() => {});
-          deferredInstallPrompt = null;
-          modal.classList.add('hidden');
-          return;
-        }
-        try {
-          const res = await fetch('/api/create-shortcut', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: location.href })
-          });
-          const data = await res.json();
-          if (data && data.ok) {
-            guideBox.textContent = t('install_ok_win');
-            guideBox.classList.remove('hidden');
-            setTimeout(() => modal.classList.add('hidden'), 1400);
-            return;
-          }
-        } catch (e) {}
-
-        guideBox.textContent = t('install_guide_mobile');
-        guideBox.classList.remove('hidden');
-      });
-    }
   }
 
   // ==========================================
@@ -6305,16 +6236,11 @@
     renderTankCardPreviews();
     setupBattleCanvasDragAndMinimap();
     setupKeyboardControls();
-    initShortcutHelper();
+    clearLegacyServiceWorkers();
     requestAnimationFrame(frameLoop);
 
     // Native Android hardware Back button / gesture handler
     window.handleAndroidBack = function () {
-      const installModal = document.getElementById('install-modal');
-      if (installModal && !installModal.classList.contains('hidden')) {
-        installModal.classList.add('hidden');
-        return true;
-      }
       const gameoverModal = document.getElementById('gameover-modal');
       if (gameoverModal && !gameoverModal.classList.contains('hidden')) {
         if (app.mode === 'multi') {

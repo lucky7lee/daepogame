@@ -52,7 +52,6 @@
       stat_lose_lbl: '패',
       stat_pill_title: '나의 멀티/싱글 통합 전적',
       sound_toggle_title: '사운드 켜기/끄기',
-      install_toggle_title: '바탕화면 바로가기 설치',
       lang_group_aria: '언어 선택',
 
       hero_title: '탱크 클래시',
@@ -209,14 +208,6 @@
       modal_btn_lobby: '🌐 대기실로',
       modal_btn_exit_single: '🚪 게임 나가기',
       modal_btn_exit_multi: '🏠 메인 화면',
-
-      install_badge: 'SHORTCUT',
-      install_title: '바탕화면 아이콘 추가',
-      install_desc: 'PC 바탕화면 또는 스마트폰 홈 화면에 탱크 클래시 (Tank Clash) 바로가기 아이콘을 추가할까요?',
-      install_confirm: '✨ 설치하기',
-      install_later: '나중에',
-      install_ok_win: '✅ 바탕화면에 [탱크 클래시] 바로가기 아이콘이 생성되었습니다!',
-      install_guide_mobile: '📱 모바일 브라우저 메뉴(⋮ 또는 공유 버튼)에서 [홈 화면에 추가]를 선택해 주세요!',
 
       guide_bar_title: '📖 탱크 클래시 (Tank Clash) 게임설명',
       guide_intro_title: '탱크 클래시 (Tank Clash) 게임 소개',
@@ -439,7 +430,6 @@
       stat_lose_lbl: 'L',
       stat_pill_title: 'Total Single & Multi Record',
       sound_toggle_title: 'Sound On / Off',
-      install_toggle_title: 'Add Shortcut Icon',
       lang_group_aria: 'Select Language',
 
       hero_title: 'Tank Clash',
@@ -596,14 +586,6 @@
       modal_btn_lobby: '🌐 Lobby',
       modal_btn_exit_single: '🚪 Exit',
       modal_btn_exit_multi: '🏠 Menu',
-
-      install_badge: 'SHORTCUT',
-      install_title: 'Add App Shortcut',
-      install_desc: 'Add a Tank Clash shortcut icon to your desktop or home screen?',
-      install_confirm: '✨ Install',
-      install_later: 'Later',
-      install_ok_win: '✅ [Tank Clash] shortcut created on your Desktop!',
-      install_guide_mobile: '📱 Open your browser menu (⋮ or Share) and tap [Add to Home screen]!',
 
       guide_bar_title: '📖 Tank Clash Guide & Specs',
       guide_intro_title: 'About Tank Clash',
@@ -826,7 +808,6 @@
       stat_lose_lbl: 'P',
       stat_pill_title: 'Historial Total (Solo y Multi)',
       sound_toggle_title: 'Activar / Silenciar Sonido',
-      install_toggle_title: 'Añadir Acceso Directo',
       lang_group_aria: 'Seleccionar Idioma',
 
       hero_title: 'Tank Clash',
@@ -983,14 +964,6 @@
       modal_btn_lobby: '🌐 Sala',
       modal_btn_exit_single: '🚪 Salir',
       modal_btn_exit_multi: '🏠 Inicio',
-
-      install_badge: 'ACCESO',
-      install_title: 'Añadir Acceso Directo',
-      install_desc: '¿Deseas añadir un icono de acceso directo de Tank Clash a tu pantalla de inicio?',
-      install_confirm: '✨ Instalar',
-      install_later: 'Luego',
-      install_ok_win: '✅ ¡Acceso directo de [Tank Clash] creado en el Escritorio!',
-      install_guide_mobile: '📱 Abre el menú del navegador (⋮ o Compartir) y pulsa [Añadir a pantalla de inicio]!',
 
       guide_bar_title: '📖 Guía y Especificaciones de Tank Clash',
       guide_intro_title: 'Acerca de Tank Clash',

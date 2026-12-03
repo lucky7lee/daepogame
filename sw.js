@@ -1,13 +1,13 @@
-// Service Worker for TANK CLASH (탱크 클래시) PWA Installation
-const CACHE_NAME = 'tank-clash-v23';
+// Service Worker cleanup helper for TANK CLASH (탱크 클래시)
+const CACHE_NAME = 'tank-clash-v24';
 const ASSETS = [
   './',
   './index.html',
   './privacy.html',
-  './style.css?v=23',
-  './engine.js?v=23',
-  './i18n.js?v=23',
-  './game.js?v=23',
+  './style.css?v=24',
+  './engine.js?v=24',
+  './i18n.js?v=24',
+  './game.js?v=24',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
