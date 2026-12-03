@@ -61,6 +61,24 @@ public class MainActivity extends Activity {
     private boolean isLoadingInterstitial = false;
     private boolean isLoadingRewarded = false;
     private long lastBackPressTime = 0;
+    private String appLang = "en";
+
+    private String getLocalizedMsg(String key) {
+        if ("ko".equals(appLang)) {
+            if ("back_exit".equals(key)) return "뒤로 버튼을 한 번 더 누르면 게임을 종료합니다.";
+            if ("reward_need_full".equals(key)) return "광고를 끝까지 시청해야 보급품을 받을 수 있습니다.";
+            if ("reward_loading".equals(key)) return "광고를 불러오는 중입니다. 잠시 후 다시 시도해 주세요!";
+        } else if ("es".equals(appLang)) {
+            if ("back_exit".equals(key)) return "Pulsa Atrás otra vez para salir del juego.";
+            if ("reward_need_full".equals(key)) return "Mira el anuncio completo para recibir el suministro.";
+            if ("reward_loading".equals(key)) return "Cargando anuncio. ¡Inténtalo de nuevo en un momento!";
+        } else {
+            if ("back_exit".equals(key)) return "Press Back again to exit the game.";
+            if ("reward_need_full".equals(key)) return "Watch the full ad to receive your supply bonus.";
+            if ("reward_loading".equals(key)) return "Loading ad. Please try again in a moment!";
+        }
+        return "";
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -399,7 +417,7 @@ public class MainActivity extends Activity {
                         lastBackPressTime = now;
                         Toast.makeText(
                                 MainActivity.this,
-                                "뒤로 버튼을 한 번 더 누르면 게임을 종료합니다.",
+                                getLocalizedMsg("back_exit"),
                                 Toast.LENGTH_SHORT
                         ).show();
                     }
@@ -411,6 +429,24 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isNativeApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public String getDeviceLanguage() {
+            try {
+                return Locale.getDefault().toLanguageTag();
+            } catch (Exception e) {
+                return Locale.getDefault().getLanguage();
+            }
+        }
+
+        @JavascriptInterface
+        public void setAppLanguage(final String lang) {
+            if ("ko".equals(lang) || "es".equals(lang) || "en".equals(lang)) {
+                appLang = lang;
+            } else {
+                appLang = "en";
+            }
         }
 
         @JavascriptInterface
@@ -469,7 +505,7 @@ public class MainActivity extends Activity {
                             if (!earnedFlag[0]) {
                                 Toast.makeText(
                                         MainActivity.this,
-                                        "광고를 끝까지 시청해야 보급품을 받을 수 있습니다.",
+                                        getLocalizedMsg("reward_need_full"),
                                         Toast.LENGTH_SHORT
                                 ).show();
                             }
@@ -490,7 +526,7 @@ public class MainActivity extends Activity {
                     preloadRewardedAd();
                     Toast.makeText(
                             MainActivity.this,
-                            "광고를 불러오는 중입니다. 잠시 후 다시 시도해 주세요!",
+                            getLocalizedMsg("reward_loading"),
                             Toast.LENGTH_SHORT
                     ).show();
                     notifyJsRewardEarned(rewardType, false);

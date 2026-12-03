@@ -137,7 +137,7 @@ input {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex: 0 0 auto;
 }
 
@@ -151,6 +151,49 @@ input {
   border-radius: 999px;
   font-size: 0.74rem;
   white-space: nowrap;
+}
+
+.stat-pill em,
+.pwr-label em,
+.gt-stats span em {
+  font-style: normal;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.lang-btn {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.69rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, transform 0.1s;
+}
+.lang-btn:hover:not(.active) {
+  color: #e2e8f0;
+}
+.lang-btn.active {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  color: #ffffff;
+  box-shadow: 0 1px 6px rgba(14, 165, 233, 0.42);
+}
+.lang-btn:active {
+  transform: scale(0.95);
 }
 
 .icon-btn {
@@ -1626,11 +1669,13 @@ input {
   font-size: 0.64rem;
   font-weight: 700;
   color: #e2e8f0;
+  white-space: nowrap;
 }
 .move-center-lbl strong {
   font-size: 0.76rem;
   font-weight: 900;
   color: #7dd3fc;
+  white-space: nowrap;
 }
 
 .pad-btn {
@@ -1702,6 +1747,7 @@ input {
   font-size: 0.65rem;
   font-weight: 700;
   color: #e2e8f0;
+  white-space: nowrap;
 }
 #lbl-angle {
   font-size: 1.04rem;
@@ -2418,36 +2464,50 @@ input {
   }
 
   .top-header {
-    padding: 8px 10px;
-    gap: 6px;
+    padding: 8px 9px;
+    gap: 5px;
   }
 
   .brand-box {
-    gap: 7px;
+    gap: 6px;
   }
 
   .brand-icon {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
   }
 
   .brand-main {
-    font-size: 0.82rem;
+    font-size: 0.79rem;
     letter-spacing: 0.01em;
   }
 
+  .header-right {
+    gap: 4px;
+  }
+
   .stat-pill {
-    padding: 4px 7px;
-    gap: 5px;
-    font-size: 0.69rem;
+    padding: 3px 6px;
+    gap: 4px;
+    font-size: 0.66rem;
+  }
+
+  .lang-btn {
+    padding: 4px 6px;
+    font-size: 0.63rem;
   }
 
   .icon-btn {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-    font-size: 0.84rem;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    font-size: 0.82rem;
+  }
+
+  .tab-btn {
+    padding: 9px 4px;
+    font-size: 0.73rem;
   }
 
   .nav-subbar {
@@ -2754,7 +2814,8 @@ input {
     justify-content: center;
     padding: 5px 2px;
     gap: 2px;
-    font-size: 0.67rem;
+    font-size: 0.64rem;
+    letter-spacing: -0.02em;
     border-radius: 8px;
   }
 
@@ -2839,9 +2900,40 @@ input {
 }
 
 /* ==========================================
-   ULTRA-COMPACT / FOLDABLE COVER SCREEN (<= 380px)
+   ULTRA-COMPACT / FOLDABLE COVER SCREEN (<= 390px)
    ========================================== */
-@media (max-width: 380px) {
+@media (max-width: 390px) {
+  .top-header {
+    padding: 7px 7px;
+    gap: 4px;
+  }
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+  }
+  .brand-main {
+    font-size: 0.72rem;
+    letter-spacing: 0;
+  }
+  .header-right {
+    gap: 3px;
+  }
+  .stat-pill {
+    padding: 3px 5px;
+    gap: 3px;
+    font-size: 0.61rem;
+  }
+  .lang-btn {
+    padding: 3px 5px;
+    font-size: 0.59rem;
+  }
+  .icon-btn {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    font-size: 0.76rem;
+  }
   .battle-topbar {
     padding: 4px 6px;
     gap: 4px 5px;
@@ -2874,14 +2966,15 @@ input {
     min-width: 32px;
   }
   .wpn-btn {
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     padding: 4px 1px;
+    letter-spacing: -0.025em;
   }
   .wpn-btn .w-ico {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
   }
   .wpn-btn .w-cnt {
-    font-size: 0.58rem;
+    font-size: 0.55rem;
     padding: 0 3px;
   }
   .controls-main-row {
@@ -2904,33 +2997,44 @@ input {
     font-size: 0.78rem;
   }
   .move-center-lbl {
-    min-width: 26px;
+    min-width: 28px;
   }
   .move-center-lbl span,
   .ang-lbl {
-    font-size: 0.58rem;
+    font-size: 0.55rem;
+    letter-spacing: -0.02em;
   }
   .move-center-lbl strong {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
   }
   .angle-readout {
-    min-width: 32px;
+    min-width: 34px;
   }
   #lbl-angle {
     font-size: 0.82rem;
   }
   .scatter-btn {
-    min-width: 44px;
+    min-width: 46px;
     padding: 3px 4px;
   }
   .scatter-ico {
     font-size: 0.82rem;
   }
   .scatter-txt {
-    font-size: 0.66rem;
+    font-size: 0.6rem;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
   }
   .scatter-sub {
-    font-size: 0.52rem;
+    font-size: 0.51rem;
+  }
+  .fire-btn {
+    min-width: 68px;
+    padding: 0 8px;
+  }
+  .fire-txt {
+    font-size: 0.74rem;
+    white-space: nowrap;
   }
 }
 
@@ -3549,10 +3653,11 @@ input {
 }
 
 .scatter-txt {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 900;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .scatter-sub {
@@ -3560,6 +3665,7 @@ input {
   font-weight: 800;
   color: #fde68a;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .scatter-btn:disabled .scatter-sub {
@@ -3568,7 +3674,7 @@ input {
 
 @media (max-width: 680px) {
   .scatter-btn {
-    min-width: 52px;
+    min-width: 54px;
     padding: 4px 6px;
     border-radius: 10px;
   }
@@ -3576,9 +3682,27 @@ input {
     font-size: 0.9rem;
   }
   .scatter-txt {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
+    letter-spacing: -0.02em;
   }
   .scatter-sub {
-    font-size: 0.55rem;
+    font-size: 0.54rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .scatter-btn {
+    min-width: 46px;
+    padding: 3px 4px;
+  }
+  .scatter-ico {
+    font-size: 0.82rem;
+  }
+  .scatter-txt {
+    font-size: 0.59rem;
+    letter-spacing: -0.025em;
+  }
+  .scatter-sub {
+    font-size: 0.5rem;
   }
 }

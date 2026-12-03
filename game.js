@@ -8,6 +8,8 @@
   'use strict';
 
   const Engine = window.DaepoEngine;
+  const I18n = window.TankI18n;
+  const t = (key, vars) => (I18n ? I18n.t(key, vars) : key);
   const TURN_LIMIT_SEC = 30;
   const REMATCH_LIMIT_SEC = 30;
   const STORAGE_KEY = 'daepo_fortress_save_v1';
@@ -16,6 +18,8 @@
   // Application State
   // ==========================================
   const app = {
+    lang: I18n ? I18n.detectDeviceLanguage() : 'en',
+    langChosenManually: false,
     screen: 'menu', // 'menu' | 'single-setup' | 'lobby' | 'room' | 'game'
     mode: 'single', // 'single' | 'multi'
     singleSubMode: 'ai', // 'ai' | 'local'
@@ -620,8 +624,22 @@
   function loadSavedProfile() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
+      if (!raw) {
+        if (I18n) {
+          app.lang = I18n.detectDeviceLanguage();
+          I18n.setLang(app.lang);
+        }
+        return;
+      }
       const parsed = JSON.parse(raw);
+      if (parsed.lang && I18n && I18n.SUPPORTED.includes(parsed.lang)) {
+        app.lang = parsed.lang;
+        app.langChosenManually = true;
+        I18n.setLang(parsed.lang);
+      } else if (I18n) {
+        app.lang = I18n.detectDeviceLanguage();
+        I18n.setLang(app.lang);
+      }
       if (parsed.nickname) app.nickname = String(parsed.nickname).slice(0, 10);
       if (parsed.myTankType && Engine.TANK_TYPES[parsed.myTankType]) {
         app.myTankType = parsed.myTankType;
@@ -648,16 +666,17 @@
 
   function saveProfile() {
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          nickname: app.nickname,
-          myTankType: app.myTankType,
-          stats: app.stats,
-          soundEnabled: app.soundEnabled,
-          pendingAbnormalLoss: Boolean(app.pendingAbnormalLoss)
-        })
-      );
+      const payload = {
+        nickname: app.nickname,
+        myTankType: app.myTankType,
+        stats: app.stats,
+        soundEnabled: app.soundEnabled,
+        pendingAbnormalLoss: Boolean(app.pendingAbnormalLoss)
+      };
+      if (app.langChosenManually) {
+        payload.lang = app.lang;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch (e) {}
     renderHeaderStats();
   }
@@ -789,16 +808,12 @@
     }
 
     const isRewarded = kind === 'rewarded';
-    if (badge) badge.textContent = isRewarded ? 'AdMob Rewarded Test' : 'AdMob Interstitial Test';
+    if (badge) badge.textContent = isRewarded ? t('ad_badge_rewarded') : t('ad_badge_interstitial');
     if (titleEl) {
-      titleEl.textContent = isRewarded
-        ? '📺 Google AdMob 보상형 테스트 광고'
-        : '📺 Google AdMob 전면 테스트 광고';
+      titleEl.textContent = isRewarded ? t('ad_title_rewarded') : t('ad_title_interstitial');
     }
     if (kindEl) {
-      kindEl.textContent = isRewarded
-        ? '보상형 동영상 광고 (고폭탄+1 · 더블샷+1 · 수리+1 · HP+15)'
-        : '전면 광고 (경기 종료 후 2판마다 노출)';
+      kindEl.textContent = isRewarded ? t('ad_kind_rewarded') : t('ad_kind_interstitial');
     }
     if (unitEl) {
       unitEl.textContent = isRewarded
@@ -808,21 +823,21 @@
 
     let left = durationSec;
     closeBtn.disabled = true;
-    closeBtn.textContent = `⏳ 광고 시청 중... (${left}s)`;
-    if (timerEl) timerEl.textContent = `${left}초 남음`;
+    closeBtn.textContent = t('ad_watching', { s: left });
+    if (timerEl) timerEl.textContent = t('ad_left', { s: left });
     modal.classList.remove('hidden');
 
     testAdTimerInterval = setInterval(() => {
       left -= 1;
       if (left > 0) {
-        closeBtn.textContent = `⏳ 광고 시청 중... (${left}s)`;
-        if (timerEl) timerEl.textContent = `${left}초 남음`;
+        closeBtn.textContent = t('ad_watching', { s: left });
+        if (timerEl) timerEl.textContent = t('ad_left', { s: left });
       } else {
         clearInterval(testAdTimerInterval);
         testAdTimerInterval = null;
         closeBtn.disabled = false;
-        closeBtn.textContent = isRewarded ? '🎁 보상 받고 닫기 ✕' : '▶️ 광고 닫고 계속하기 ✕';
-        if (timerEl) timerEl.textContent = '시청 완료';
+        closeBtn.textContent = isRewarded ? t('ad_close_rewarded') : t('ad_close_interstitial');
+        if (timerEl) timerEl.textContent = t('ad_done');
       }
     }, 1000);
 
@@ -878,27 +893,21 @@
 
     if (btnSingle) {
       btnSingle.classList.toggle('supplied', armed);
-      btnSingle.textContent = armed ? '✅ 풀무장 보급 장착됨!' : '📺 광고 보고 보급받기';
+      btnSingle.textContent = armed ? t('supply_btn_armed') : t('supply_btn_idle');
     }
     if (txtSingle) {
-      txtSingle.textContent = armed
-        ? '보급 완료! 이번 전투에서 고폭탄 3발 · 더블샷 3발 · 수리 2개 · 장갑 +15HP로 출격합니다!'
-        : '광고 시청 시 다음 전투에 고폭탄+1 · 더블샷+1 · 수리키트+1 · 최대HP+15 지급!';
+      txtSingle.textContent = armed ? t('supply_single_armed') : t('supply_single_idle');
     }
     if (btnRoom) {
       btnRoom.classList.toggle('supplied', armed);
-      btnRoom.textContent = armed ? '✅ 보급 완료' : '📺 광고 보급';
+      btnRoom.textContent = armed ? t('supply_room_btn_armed') : t('supply_room_btn_idle');
     }
     if (txtRoom) {
-      txtRoom.textContent = armed
-        ? '다음 멀티 전투에 풀무장 보급 자동 적용!'
-        : '고폭탄+1 · 더블샷+1 · 수리+1 · HP+15';
+      txtRoom.textContent = armed ? t('supply_room_armed') : t('supply_room_idle');
     }
     if (btnModal) {
       btnModal.classList.toggle('supplied', armed);
-      btnModal.textContent = armed
-        ? '✅ 풀무장 보급 장착 완료! (고폭탄+1·더블샷+1·수리+1·HP+15)'
-        : '📺 광고 보고 풀무장 보급(+고폭탄·더블샷·수리·HP+15) 장착 후 진행!';
+      btnModal.textContent = armed ? t('modal_reward_armed') : t('modal_reward_idle');
     }
   }
 
@@ -1131,14 +1140,14 @@
       // Player 1 = Human
       playerConfigs.push({
         id: app.myClientId,
-        nickname: app.nickname || '명사수',
+        nickname: app.nickname || t('default_nick'),
         isAi: false,
         tankType: app.myTankType,
         bonusSupply: useBonusSupply
       });
 
       const aiTankPool = ['cannon', 'duke', 'multi', 'laser'];
-      const aiBaseNames = ['알파포병', '호크아이', '아이언돔'];
+      const aiBaseNames = [t('ai_name_1'), t('ai_name_2'), t('ai_name_3')];
       for (let i = 0; i < app.aiCount; i++) {
         const baseName = aiBaseNames[i] || `AI-${i + 1}`;
         playerConfigs.push({
@@ -1154,7 +1163,7 @@
       for (let i = 0; i < app.localCount; i++) {
         playerConfigs.push({
           id: i === 0 ? app.myClientId : `local_${i + 1}`,
-          nickname: i === 0 ? app.nickname || '1P' : `${i + 1}P 플레이어`,
+          nickname: i === 0 ? app.nickname || '1P' : t('local_player_fmt', { n: i + 1 }),
           isAi: false,
           tankType: localTankPool[i % localTankPool.length]
         });
@@ -1179,17 +1188,27 @@
     syncAllBattleHud();
 
     const totalP = playerConfigs.length;
-    const themeName = (Engine.MAP_THEMES[app.renderMatch.mapType] || {}).name || '랜덤 전장';
-    const supplyTag = useBonusSupply ? ' · 🎁풀무장 보급' : '';
+    const themeName = I18n
+      ? I18n.mapName(app.renderMatch.mapType)
+      : (Engine.MAP_THEMES[app.renderMatch.mapType] || {}).name || 'Random';
+    const localizedTier = I18n ? I18n.tierName(aiSpec.tierName) : aiSpec.tierName;
+    const supplyTag = useBonusSupply ? t('toast_supply_tag') : '';
     if (app.renderMatch.isPractice) {
-      showToast(`🎯 탱크 클래시 영점 사격 연습! (${themeName}) — 바람과 거리를 계산해 표적을 맞히세요`, 3200);
+      showToast(t('toast_practice_start', { theme: themeName }), 3200);
     } else if (app.singleSubMode === 'ai') {
       showToast(
-        `💣 [LV.${app.aiLevel}/${maxLv} · ${aiSpec.tierName}${supplyTag}] ${totalP}인용 탱크 클래시 시작! [지형: ${themeName}]`,
+        t('toast_ai_start', {
+          lv: app.aiLevel,
+          maxLv,
+          tier: localizedTier,
+          supply: supplyTag,
+          n: totalP,
+          theme: themeName
+        }),
         2900
       );
     } else {
-      showToast(`💣 ${totalP}인용 탱크 클래시 (Tank Clash) 시작! [지형: ${themeName}]`, 2600);
+      showToast(t('toast_local_start', { n: totalP, theme: themeName }), 2600);
     }
 
     beginTurnPhase();
@@ -1239,7 +1258,7 @@
     if (app.mode === 'single' && active.isAi) {
       scheduleSingleAiTurn();
     } else if (app.mode === 'single' && app.singleSubMode === 'local') {
-      showToast(`${active.badge} ${active.nickname}님의 차례입니다!`, 1800);
+      showToast(t('toast_local_turn', { badge: active.badge, nick: active.nickname }), 1800);
     }
   }
 
@@ -1266,10 +1285,9 @@
     if (labelEl) {
       const myTurn = isMyControllableTurn();
       if (myTurn) {
-        labelEl.textContent =
-          remClamped <= 5 ? '🚨 자동발사 임박!' : '발사 제한시간 (30초)';
+        labelEl.textContent = remClamped <= 5 ? t('turn_cd_urgent') : t('turn_cd_label');
       } else {
-        labelEl.textContent = '상대 턴 제한시간';
+        labelEl.textContent = t('turn_cd_enemy');
       }
     }
   }
@@ -1287,7 +1305,8 @@
 
     const renderAi = app.renderMatch.players[aiIdx];
     if (aiPlan.aiNote) {
-      showToast(`🤖 ${renderAi.nickname}: ${aiPlan.aiNote}`, 2700);
+      const noteText = I18n ? I18n.formatAiNote(aiPlan.aiNote) : aiPlan.aiNote;
+      showToast(`🤖 ${renderAi.nickname}: ${noteText}`, 2700);
     }
 
     let stepDelay = 550;
@@ -1437,7 +1456,7 @@
     const active = getActivePlayer();
     if (!active || !Engine.WEAPONS[wpnId]) return;
     if (wpnId !== 'normal' && (!active.ammo || active.ammo[wpnId] <= 0)) {
-      showToast('⚠️ 해당 특수 포탄/아이템을 모두 소진했습니다!', 1500);
+      showToast(t('toast_empty_ammo'), 1500);
       return;
     }
     active.selectedWeapon = wpnId;
@@ -1608,8 +1627,13 @@
       if (result.power) shooter.power = result.power;
     }
 
-    if (result.aiNote && shooter && shooter.isAi) {
-      showToast(`🤖 ${shooter.nickname}: ${result.aiNote}`, 2400);
+    if (result.aiNote) {
+      const noteTxt = I18n ? I18n.formatAiNote(result.aiNote) : result.aiNote;
+      if (shooter && shooter.isAi) {
+        showToast(`🤖 ${shooter.nickname}: ${noteTxt}`, 2400);
+      } else if (result.aiNote.includes('30초')) {
+        showToast(noteTxt, 2400);
+      }
     }
 
     // Case A: Heal Kit
@@ -1622,7 +1646,7 @@
         app.floatingTexts.push({
           x: shooter.x,
           y: shooter.y - 42,
-          text: `+${result.healed} HP 수리!`,
+          text: t('flt_heal', { n: result.healed || 0 }),
           color: '#4ade80',
           age: 0,
           dur: 1.3
@@ -1765,7 +1789,7 @@
             app.floatingTexts.push({
               x: proj.hitX,
               y: Engine.WATER_LEVEL - 18,
-              text: '💦 풍덩!',
+              text: t('flt_splash'),
               color: '#7dd3fc',
               age: 0,
               dur: 1.0
@@ -1788,7 +1812,11 @@
               app.floatingTexts.push({
                 x: d.x,
                 y: d.y - 16,
-                text: d.sank ? '🌊 수장 격파!' : d.killed ? `💥 -${d.damage} 격파!` : `-${d.damage}`,
+                text: d.sank
+                  ? t('flt_sink')
+                  : d.killed
+                  ? t('flt_kill', { n: d.damage })
+                  : `-${d.damage}`,
                 color: d.killed ? '#fbbf24' : '#f87171',
                 age: 0,
                 dur: 1.45
@@ -1803,7 +1831,7 @@
               app.floatingTexts.push({
                 x: ph.x,
                 y: ph.y - 24,
-                text: '🎯 명중! +100점',
+                text: t('flt_target_hit'),
                 color: '#fde047',
                 age: 0,
                 dur: 1.5
@@ -1899,7 +1927,7 @@
     app.floatingTexts.push({
       x: splitX,
       y: splitY - 18,
-      text: '💥 5연발 산개! (1/5 화력×5)',
+      text: t('flt_scatter_split'),
       color: '#fde047',
       age: 0,
       dur: 1.25
@@ -1963,7 +1991,11 @@
             app.floatingTexts.push({
               x: d.x + (sub.subIndex - 2) * 12,
               y: d.y - 14 - (sub.subIndex % 2) * 14,
-              text: d.sank ? '🌊 수장 격파!' : d.killed ? `💥 -${d.damage} 격파!` : `-${d.damage}`,
+              text: d.sank
+                ? t('flt_sink')
+                : d.killed
+                ? t('flt_kill', { n: d.damage })
+                : `-${d.damage}`,
               color: d.killed ? '#fbbf24' : '#fb923c',
               age: 0,
               dur: 1.35
@@ -1983,7 +2015,7 @@
             app.floatingTexts.push({
               x: ph.x,
               y: ph.y - 24,
-              text: `🎯 산개 명중! +${ph.points}점`,
+              text: t('flt_scatter_hit', { n: ph.points }),
               color: '#fde047',
               age: 0,
               dur: 1.5
@@ -2067,7 +2099,10 @@
   function updateRematchVoteUI() {
     const voteTxt = document.getElementById('modal-rematch-vote-text');
     if (voteTxt) {
-      voteTxt.textContent = `⚔️ 재대결 동의: ${app.rematchVotedCount} / ${app.rematchTotalPlayers}명`;
+      voteTxt.textContent = t('modal_rematch_vote', {
+        v: app.rematchVotedCount,
+        t: app.rematchTotalPlayers
+      });
     }
   }
 
@@ -2082,14 +2117,14 @@
     updateRematchVoteUI();
     const timerTxt = document.getElementById('modal-rematch-timer-text');
     const timerFill = document.getElementById('modal-rematch-timer-fill');
-    if (timerTxt) timerTxt.textContent = `⏱️ ${durSec}초 남음`;
+    if (timerTxt) timerTxt.textContent = t('modal_rematch_timer', { n: durSec });
     if (timerFill) timerFill.style.width = '100%';
 
     rematchTimerInterval = setInterval(() => {
       const remMs = Math.max(0, app.rematchDeadlineMs - performance.now());
       const remSec = Math.ceil(remMs / 1000);
       const pct = Math.max(0, Math.min(100, (remMs / (durSec * 1000)) * 100));
-      if (timerTxt) timerTxt.textContent = `⏱️ ${remSec}초 남음`;
+      if (timerTxt) timerTxt.textContent = t('modal_rematch_timer', { n: remSec });
       if (timerFill) timerFill.style.width = `${pct.toFixed(1)}%`;
 
       if (remMs <= 0) {
@@ -2100,7 +2135,7 @@
           netSend({ type: 'post_game_exit', target: 'lobby' });
           showScreen('lobby');
           netSend({ type: 'get_rooms' });
-          showGlobalToast('⏰ 30초 안에 재대결이 선택되지 않아 대기실로 이동했습니다.');
+          showGlobalToast(t('toast_rematch_timeout'));
         }
       }
     }, 200);
@@ -2130,8 +2165,8 @@
     }));
 
     let outcome = 'draw';
-    let titleText = '🤝 무승부!';
-    let subText = '동시에 모든 탱크가 파괴되었습니다.';
+    let titleText = t('modal_local_draw');
+    let subText = '';
     let customBadgeText = null;
     let customRematchText = null;
 
@@ -2139,8 +2174,10 @@
       app.lastSingleAiOutcome = null;
       const winner = match.players.find((p) => p.id === match.winnerId);
       outcome = winner ? 'win' : 'draw';
-      titleText = winner ? `🏆 ${winner.nickname} 최종 승리!` : '🤝 무승부!';
-      subText = `${match.players.length}인 로컬 교대 대전 종료`;
+      titleText = winner
+        ? t('modal_local_win', { nick: winner.nickname })
+        : t('modal_local_draw');
+      subText = t('modal_local_sub', { n: match.players.length });
     } else {
       const maxLv = Engine.MAX_AI_LEVEL || 30;
       const curLv = Engine.clamp(Math.round(Number(app.aiLevel) || 1), 1, maxLv);
@@ -2149,24 +2186,25 @@
         app.stats.draws += 1;
         app.lastSingleAiOutcome = 'draw';
         customBadgeText = `DRAW · LV.${curLv} / ${maxLv}`;
-        titleText = `🤝 ${curLv}레벨 무승부!`;
-        subText = `아쉽게 동시 파괴되었습니다. ${curLv}레벨을 다시 도전하거나 게임에서 나갈 수 있습니다.`;
-        customRematchText = `🔄 ${curLv}레벨 다시 하기`;
+        titleText = t('modal_ai_draw_title', { lv: curLv });
+        subText = t('modal_ai_draw_sub', { lv: curLv });
+        customRematchText = t('modal_ai_retry_btn', { lv: curLv });
       } else if (match.winnerId === app.myClientId) {
         outcome = 'win';
         app.stats.wins += 1;
         app.lastSingleAiOutcome = 'win';
         if (curLv < maxLv) {
           const nextSpec = Engine.getAiLevelSpec ? Engine.getAiLevelSpec(curLv + 1) : { tierName: 'AI' };
+          const nextTier = I18n ? I18n.tierName(nextSpec.tierName) : nextSpec.tierName;
           customBadgeText = `STAGE CLEAR · LV.${curLv} / ${maxLv}`;
-          titleText = `🏆 ${curLv}레벨 클리어!`;
-          subText = `AI ${app.aiCount}기를 격파했습니다! 다음 단계(${curLv + 1}레벨 · ${nextSpec.tierName})로 진격하세요!`;
-          customRematchText = `▶️ 다음 레벨 (${curLv + 1}레벨) 진격!`;
+          titleText = t('modal_ai_win_title', { lv: curLv });
+          subText = t('modal_ai_win_sub', { c: app.aiCount, nextLv: curLv + 1, tier: nextTier });
+          customRematchText = t('modal_ai_next_btn', { nextLv: curLv + 1 });
         } else {
           customBadgeText = `ALL CLEAR · LV.${maxLv} MASTER`;
-          titleText = `👑 ${maxLv}레벨 최종 제패!`;
-          subText = `축하합니다! 1레벨부터 ${maxLv}레벨까지 모든 AI 전장을 완벽히 정복했습니다!`;
-          customRematchText = `🔄 1레벨부터 다시 도전`;
+          titleText = t('modal_ai_master_title', { maxLv });
+          subText = t('modal_ai_master_sub', { maxLv });
+          customRematchText = t('modal_ai_master_btn');
         }
       } else {
         outcome = 'lose';
@@ -2174,9 +2212,9 @@
         app.lastSingleAiOutcome = 'lose';
         const winAi = match.players.find((p) => p.id === match.winnerId);
         customBadgeText = `DEFEAT · LV.${curLv} / ${maxLv}`;
-        titleText = `💔 ${curLv}레벨 돌파 실패...`;
-        subText = `${winAi ? winAi.nickname : 'AI'}에게 패배했습니다. ${curLv}레벨을 다시 하거나 게임에서 나갈 수 있습니다.`;
-        customRematchText = `🔄 ${curLv}레벨 다시 하기`;
+        titleText = t('modal_ai_lose_title', { lv: curLv });
+        subText = t('modal_ai_lose_sub', { nick: winAi ? winAi.nickname : 'AI', lv: curLv });
+        customRematchText = t('modal_ai_retry_btn', { lv: curLv });
       }
       saveProfile();
     }
@@ -2221,20 +2259,20 @@
     if (rematchBtn) {
       rematchBtn.disabled = false;
       if (isMulti) {
-        rematchBtn.textContent = '🔄 재대결';
+        rematchBtn.textContent = t('modal_btn_rematch_multi');
       } else if (customRematchText) {
         rematchBtn.textContent = customRematchText;
       } else {
-        rematchBtn.textContent = '🔄 새 맵에서 다시하기';
+        rematchBtn.textContent = t('modal_btn_rematch_single');
       }
     }
     if (lobbyBtn) {
       lobbyBtn.disabled = false;
-      lobbyBtn.textContent = '🌐 대기실로';
+      lobbyBtn.textContent = t('modal_btn_lobby');
     }
     if (exitBtn) {
       exitBtn.disabled = false;
-      exitBtn.textContent = isMulti ? '🏠 메인 화면' : '🚪 게임 나가기';
+      exitBtn.textContent = isMulti ? t('modal_btn_exit_multi') : t('modal_btn_exit_single');
     }
 
     if (isMulti) {
@@ -2253,10 +2291,10 @@
     (rankings || []).forEach((r) => {
       const row = document.createElement('div');
       row.className = `rank-row ${r.rank === 1 ? 'first' : ''}`;
-      const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '4위';
+      const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : t('modal_rank_4th');
       row.innerHTML = `
         <span><strong>${medal} ${escapeHtml(r.nickname)}</strong></span>
-        <span class="rank-meta">격파 ${r.kills} · 딜량 ${r.damageDealt}</span>
+        <span class="rank-meta">${escapeHtml(t('modal_rank_meta', { k: r.kills, d: r.damageDealt }))}</span>
       `;
       list.appendChild(row);
     });
@@ -2287,8 +2325,9 @@
         const maxLv = Engine.MAX_AI_LEVEL || 30;
         const curLv = Engine.clamp(Math.round(Number(app.aiLevel) || 1), 1, maxLv);
         const aiSpec = Engine.getAiLevelSpec ? Engine.getAiLevelSpec(curLv) : { tierName: 'AI' };
+        const tierLbl = I18n ? I18n.tierName(aiSpec.tierName) : aiSpec.tierName;
         lvBadge.textContent = `LV.${curLv}/${maxLv}`;
-        lvBadge.title = `싱글 AI 대전 레벨: LV.${curLv}/${maxLv} (${aiSpec.tierName})`;
+        lvBadge.title = `LV.${curLv}/${maxLv} (${tierLbl})`;
         lvBadge.classList.remove('hidden');
       } else {
         lvBadge.classList.add('hidden');
@@ -2299,13 +2338,18 @@
       if (dotEl) dotEl.textContent = active.badge || '🔵';
       if (nameEl) {
         if (app.renderMatch.isPractice) {
-          nameEl.textContent = `영점 연습 · ${app.renderMatch.practiceScore || 0}점`;
+          nameEl.textContent = t('hud_practice_turn', { score: app.renderMatch.practiceScore || 0 });
         } else if (app.mode === 'multi') {
-          nameEl.textContent = active.id === app.myClientId ? '내 턴!' : `${active.nickname} 턴`;
+          nameEl.textContent =
+            active.id === app.myClientId
+              ? t('hud_my_turn')
+              : t('hud_other_turn', { nick: active.nickname });
         } else if (app.singleSubMode === 'ai') {
-          nameEl.textContent = active.isAi ? `${active.nickname} 턴` : '내 턴!';
+          nameEl.textContent = active.isAi
+            ? t('hud_other_turn', { nick: active.nickname })
+            : t('hud_my_turn');
         } else {
-          nameEl.textContent = `${active.nickname} 턴`;
+          nameEl.textContent = t('hud_other_turn', { nick: active.nickname });
         }
       }
     }
@@ -2321,7 +2365,7 @@
     if (leftBar) leftBar.style.width = w < 0 ? `${pct}%` : '0%';
     if (rightBar) rightBar.style.width = w > 0 ? `${pct}%` : '0%';
     if (valTxt) {
-      if (w === 0) valTxt.textContent = '무풍 0';
+      if (w === 0) valTxt.textContent = t('hud_wind_calm');
       else if (w < 0) valTxt.textContent = `◀ ${Math.abs(w)}`;
       else valTxt.textContent = `${w} ▶`;
     }
@@ -2330,7 +2374,7 @@
         typeof app.renderMatch.windRoundsLeft === 'number'
           ? app.renderMatch.windRoundsLeft
           : Engine.WIND_CHANGE_ROUNDS || 3;
-      windBox.title = `현재 풍향 및 풍속 (참가 탱크 모두 3턴마다 변경 · 바람 변경까지 ${roundsLeft}라운드 남음)`;
+      windBox.title = t('hud_wind_title', { n: roundsLeft });
     }
   }
 
@@ -2385,22 +2429,22 @@
         ? '#fde047'
         : '#fda4af';
 
-      let roleLabel = '상대';
+      let roleLabel = t('hud_role_enemy');
       let roleCls = 'role-enemy';
       if (app.renderMatch.isPractice) {
-        roleLabel = '내 탱크';
+        roleLabel = t('hud_role_practice');
         roleCls = 'role-me';
       } else if (isLocalPass) {
         roleLabel = `${idx + 1}P`;
         roleCls = 'role-local';
       } else if (isMe) {
-        roleLabel = '나';
+        roleLabel = t('hud_role_me');
         roleCls = 'role-me';
       }
 
       let subMetaHtml = '';
       if (app.renderMatch.isPractice && isMe) {
-        subMetaHtml = `<span class="p-hud-dist">🎯 ${app.renderMatch.practiceScore || 0}점</span>`;
+        subMetaHtml = `<span class="p-hud-dist">🎯 ${escapeHtml(t('hud_score_unit', { n: app.renderMatch.practiceScore || 0 }))}</span>`;
       } else if (myRef && myRef.id !== p.id && p.alive) {
         subMetaHtml = `<span class="p-hud-dist">${Math.round(Math.abs(p.x - myRef.x))}m</span>`;
       }
@@ -2408,15 +2452,15 @@
       card.innerHTML = `
         <div class="p-hud-top">
           <div class="p-hud-ident">
-            <span class="p-role-badge ${roleCls}">${roleLabel}</span>
+            <span class="p-role-badge ${roleCls}">${escapeHtml(roleLabel)}</span>
             <span class="p-color-dot" style="background:${p.color};"></span>
             <span class="p-hud-name">${escapeHtml(p.nickname)}</span>
-            ${isTurn ? '<span class="p-turn-tag">턴</span>' : ''}
+            ${isTurn ? `<span class="p-turn-tag">${escapeHtml(t('hud_turn_tag'))}</span>` : ''}
           </div>
           <div class="p-hud-nums">
             ${subMetaHtml}
             <span class="p-hud-hpval" style="color:${hpTextColor};">
-              ${p.alive ? `HP <strong>${curHp}</strong><small>/${maxHp}</small>` : '격파 💀'}
+              ${p.alive ? `HP <strong>${curHp}</strong><small>/${maxHp}</small>` : escapeHtml(t('hud_dead'))}
             </span>
           </div>
         </div>
@@ -2432,7 +2476,7 @@
         updateFloatingRecenterBtn();
         if (myRef && myRef.id !== p.id) {
           const dx = Math.round(Math.abs(p.x - myRef.x));
-          showToast(`🔭 ${p.nickname} (HP ${curHp}/${maxHp}) — 거리 약 ${dx}m`, 1900);
+          showToast(t('toast_inspect_dist', { nick: p.nickname, hp: curHp, maxHp, dx }), 1900);
         } else {
           focusActiveTank(false);
         }
@@ -2461,7 +2505,7 @@
       fireBtn.disabled = !canAct;
       const isHeal = myTank.selectedWeapon === 'heal';
       fireBtn.querySelector('.fire-ico').textContent = isHeal ? '🔧' : '🔥';
-      fireBtn.querySelector('.fire-txt').textContent = isHeal ? '수리!' : '발사!';
+      fireBtn.querySelector('.fire-txt').textContent = isHeal ? t('btn_heal_fire') : t('btn_fire');
     }
 
     // Scatter ("산개") Button: max 5 uses per match, disabled normally & when 5 uses are exhausted,
@@ -2472,7 +2516,10 @@
     const myScatterLeft =
       typeof myTank.scatterUsesLeft === 'number' ? myTank.scatterUsesLeft : maxScatter;
     if (scatterCntEl) {
-      scatterCntEl.textContent = `${Math.max(0, myScatterLeft)}/${maxScatter}회`;
+      scatterCntEl.textContent = t('scatter_cnt_fmt', {
+        n: Math.max(0, myScatterLeft),
+        max: maxScatter
+      });
     }
     if (scatterBtn) {
       const canScatterNow = Boolean(
@@ -2486,7 +2533,7 @@
     }
 
     const lblFacing = document.getElementById('lbl-facing');
-    if (lblFacing) lblFacing.textContent = myTank.facing < 0 ? '◀ 좌' : '우 ▶';
+    if (lblFacing) lblFacing.textContent = myTank.facing < 0 ? t('facing_left') : t('facing_right');
 
     const lblFuel = document.getElementById('lbl-fuel');
     const fuelFill = document.getElementById('fuel-bar-fill');
@@ -2570,7 +2617,7 @@
       if (remSec <= 0) {
         clearTurnCountdown();
         if (isMyControllableTurn()) {
-          showToast('⏰ 30초 제한시간 초과! 임의로 자동 발사합니다.');
+          showToast(t('toast_timeout_fire'));
           triggerPlayerFire(true);
         }
       }
@@ -4009,11 +4056,11 @@
     }
   }
 
-  function setWsBadge(cls, label) {
+  function setWsBadge(cls, labelKey) {
     const el = document.getElementById('ws-status-badge');
     if (!el) return;
     el.className = `ws-badge ${cls}`;
-    el.textContent = label;
+    el.textContent = t(labelKey);
   }
 
   function ensureNetworkConnected() {
@@ -4021,7 +4068,7 @@
       return;
     }
 
-    setWsBadge('connecting', '연결중...');
+    setWsBadge('connecting', 'ws_connecting');
 
     // On GitHub Pages / static cloud hosts, connect directly to Serverless WSS Relay with 0ms delay!
     if (isStaticCloudHost()) {
@@ -4054,7 +4101,7 @@
       if (fallbackTriggered) return;
       clearTimeout(fallbackTimer);
       transportMode = 'server';
-      setWsBadge('connected', '온라인');
+      setWsBadge('connected', 'ws_online');
       netSend({
         type: 'set_profile',
         nickname: app.nickname,
@@ -4082,7 +4129,7 @@
         connectServerlessMqtt();
         return;
       }
-      setWsBadge('disconnected', '연결끊김');
+      setWsBadge('disconnected', 'ws_disconnected');
     };
 
     ws.onerror = () => {
@@ -4174,7 +4221,7 @@
       ws = new WebSocket(brokerUrl, 'mqtt');
       ws.binaryType = 'arraybuffer';
     } catch (e) {
-      setWsBadge('disconnected', '오프라인');
+      setWsBadge('disconnected', 'ws_offline');
       return;
     }
 
@@ -4197,7 +4244,7 @@
         connectServerlessMqtt();
         return;
       }
-      setWsBadge('disconnected', '오프라인');
+      setWsBadge('disconnected', 'ws_offline');
     };
     ws.onerror = () => {
       if (!mqttConnectedOnce && mqttBrokerIdx < MQTT_BROKERS.length - 1) {
@@ -4205,7 +4252,7 @@
           ws.close();
         } catch (e) {}
       } else {
-        setWsBadge('disconnected', '오프라인');
+        setWsBadge('disconnected', 'ws_offline');
       }
     };
   }
@@ -4232,7 +4279,7 @@
 
       if (type === 2) {
         mqttConnectedOnce = true;
-        setWsBadge('connected', '온라인');
+        setWsBadge('connected', 'ws_online');
         ws.send(buildMqttSub(TOPIC_LOBBY, 1));
         ws.send(buildMqttSub(TOPIC_PEER_PREFIX + app.myClientId, 2));
         mqttPub(TOPIC_LOBBY, { kind: 'discover', fromId: app.myClientId });
@@ -4814,18 +4861,19 @@
 
     if (msg.type === 'join_room') {
       if (r.status !== 'waiting') {
-        sendToServerlessPeer(fromId, { type: 'error', message: '이미 게임이 진행 중인 방입니다.' });
+        sendToServerlessPeer(fromId, { type: 'error', message: t('err_room_playing') });
         return;
       }
       if (r.players.length >= 4) {
-        sendToServerlessPeer(fromId, { type: 'error', message: '방 인원(최대 4명)이 가득 찼습니다.' });
+        sendToServerlessPeer(fromId, { type: 'error', message: t('err_room_full') });
         return;
       }
       if (!r.players.some((p) => p.id === fromId)) {
         r.players.push({
           id: fromId,
-          nickname: (msg.nickname || '유저').slice(0, 10),
+          nickname: (msg.nickname || t('fallback_user')).slice(0, 10),
           tankType: msg.tankType || 'cannon',
+          bonusSupply: Boolean(msg.bonusSupply),
           stats: msg.stats || { wins: 0, losses: 0, draws: 0 },
           lastSeenAt: Date.now()
         });
@@ -4834,6 +4882,9 @@
       for (const p of r.players) {
         sendToServerlessPeer(p.id, {
           type: 'room_notice',
+          noticeType: 'enter',
+          nickname: msg.nickname || t('fallback_user'),
+          playerCount: r.players.length,
           text: `👋 ${msg.nickname || '유저'}님이 입장했습니다! (현재 ${r.players.length}인용)`
         });
       }
@@ -4842,6 +4893,11 @@
       if (p && Engine.TANK_TYPES[msg.tankType]) {
         p.tankType = msg.tankType;
         broadcastHostedWaitingRoom();
+      }
+    } else if (msg.type === 'set_bonus') {
+      const p = r.players.find((x) => x.id === fromId);
+      if (p) {
+        p.bonusSupply = Boolean(msg.bonusSupply);
       }
     } else if (msg.type === 'select_map' && fromId === app.myClientId) {
       r.mapType = msg.mapType || 'random';
@@ -5010,7 +5066,7 @@
     } else if (obj.type === 'create_room') {
       hostedServerlessRoom = {
         id: 'room_' + app.myClientId,
-        title: obj.title || `${app.nickname}의 탱크 클래시 방`,
+        title: obj.title || t('default_room_title', { nick: app.nickname }),
         mapType: obj.mapType || 'random',
         status: 'waiting',
         players: [
@@ -5018,6 +5074,7 @@
             id: app.myClientId,
             nickname: app.nickname,
             tankType: app.myTankType,
+            bonusSupply: Boolean(obj.bonusSupply),
             stats: { ...app.stats },
             lastSeenAt: Date.now()
           }
@@ -5114,7 +5171,7 @@
         break;
 
       case 'error':
-        alert(msg.message || '오류가 발생했습니다.');
+        alert(msg.message || t('toast_no_error'));
         break;
 
       case 'left_room':
@@ -5142,9 +5199,22 @@
         }
         break;
 
-      case 'room_notice':
-        appendRoomChatLine(null, msg.text, true);
+      case 'room_notice': {
+        let noticeText = msg.text;
+        if (msg.noticeType === 'enter' && msg.nickname) {
+          noticeText = t('room_notice_enter', {
+            nick: msg.nickname,
+            n: msg.playerCount || 2
+          });
+        } else if (typeof msg.text === 'string' && I18n && I18n.getLang() !== 'ko') {
+          const mEnter = msg.text.match(/👋\s*(.+?)님이 입장했습니다!\s*\(현재\s*(\d+)인용\)/);
+          const mLeave = msg.text.match(/🚪\s*(.+?)님이 퇴장했습니다\.\s*\(현재\s*(\d+)명\)/);
+          if (mEnter) noticeText = t('room_notice_enter', { nick: mEnter[1], n: mEnter[2] });
+          else if (mLeave) noticeText = t('room_notice_leave', { nick: mLeave[1], n: mLeave[2] });
+        }
+        appendRoomChatLine(null, noticeText, true);
         break;
+      }
 
       case 'room_chat':
         appendRoomChatLine(msg.nickname, msg.text, false);
@@ -5163,10 +5233,7 @@
         resizeBattleCanvas();
         focusActiveTank(true);
         syncAllBattleHud();
-        showToast(
-          `🌐 ${msg.playerCount}인용 온라인 탱크 클래시 (Tank Clash) 시작!`,
-          2600
-        );
+        showToast(t('toast_multi_start', { n: msg.playerCount }), 2600);
         beginTurnPhase();
         break;
 
@@ -5218,10 +5285,7 @@
             app.currentRoom.players = app.currentRoom.players.filter((p) => p.id !== msg.playerId);
           }
           syncAllBattleHud();
-          showToast(
-            `🚪 ${msg.nickname}님이 이탈하여 1패 처리되었습니다. 남은 인원으로 게임을 계속합니다!`,
-            2800
-          );
+          showToast(t('toast_player_left', { nick: msg.nickname }), 2800);
         }
         break;
 
@@ -5265,10 +5329,11 @@
         showScreen('lobby');
         netSend({ type: 'get_rooms' });
         playFanfareSound('win');
-        showGlobalToast(
-          `🏆 ${msg.leaverNickname || '상대방'}님이 게임 중 나가 1승을 획득했으며 대기실로 자동 이동했습니다!`,
-          4200
-        );
+        const leaverName =
+          msg.leaverNickname && msg.leaverNickname !== '상대방'
+            ? msg.leaverNickname
+            : t('fallback_opponent');
+        showGlobalToast(t('toast_forfeit_win', { nick: leaverName }), 4200);
         break;
       }
 
@@ -5289,10 +5354,14 @@
         if (msg.rooms) renderLobbyList(msg.rooms);
         showScreen('lobby');
         netSend({ type: 'get_rooms' });
+        const exitNick =
+          msg.leaverNickname && msg.leaverNickname !== '상대방'
+            ? msg.leaverNickname
+            : t('fallback_opponent');
         const noticeTxt =
           msg.reason === 'timeout'
-            ? '⏰ 30초 안에 재대결을 선택하지 않아 대기실로 자동 이동했습니다.'
-            : `🚪 ${msg.leaverNickname || '상대방'}님이 나가기를 선택하여 대기실로 자동 이동했습니다.`;
+            ? t('toast_rematch_timeout')
+            : t('toast_rematch_exit', { nick: exitNick });
         showGlobalToast(noticeTxt, 3800);
         break;
       }
@@ -5312,12 +5381,15 @@
         const winnerRow = (msg.rankings || [])[0];
         const titleTxt =
           msg.result === 'win'
-            ? '🏆 1위 최종 승리!'
+            ? t('modal_multi_win')
             : msg.result === 'lose'
-            ? `💔 패배 (${winnerRow ? winnerRow.nickname + ' 우승' : '아쉬운 결과'})`
-            : '🤝 무승부!';
-        const subTxt =
-          '30초 안에 재대결을 선택하면 바로 다음 경기가 시작됩니다.';
+            ? t('modal_multi_lose', {
+                sub: winnerRow
+                  ? t('modal_multi_lose_winner', { nick: winnerRow.nickname })
+                  : t('modal_multi_lose_none')
+              })
+            : t('modal_multi_draw');
+        const subTxt = t('modal_multi_sub');
 
         const showNow = () =>
           openResultModal(msg.result, titleTxt, subTxt, msg.rankings || [], null, null, {
@@ -5337,59 +5409,67 @@
   // ==========================================
   // Lobby & 2~4P Waiting Room UI Rendering
   // ==========================================
+  let lastLobbyRooms = [];
+
   function renderLobbyList(rooms) {
+    lastLobbyRooms = Array.isArray(rooms) ? rooms : [];
     const container = document.getElementById('room-list-container');
     const badge = document.getElementById('room-count-badge');
     if (!container || !badge) return;
 
-    badge.textContent = String(rooms.length);
-    if (rooms.length === 0) {
-      container.innerHTML =
-        '<div class="empty-room-msg">현재 생성된 방이 없습니다 — 상단의 [＋ 방 만들기]로 새 방을 만들어보세요!</div>';
+    badge.textContent = String(lastLobbyRooms.length);
+    if (lastLobbyRooms.length === 0) {
+      container.innerHTML = `<div class="empty-room-msg">${escapeHtml(t('empty_room_msg'))}</div>`;
       return;
     }
 
     container.innerHTML = '';
     const mapNames = {
-      random: '🎲 랜덤지형',
-      mountains: '🏔️ 설산',
-      canyon: '🏜️ 대계곡',
-      hills: '🌿 구릉지',
-      twinpeaks: '🌋 쌍봉분지',
-      terrace: '🏛️ 단차고원'
+      random: I18n ? I18n.mapName('random', true) : '🎲 랜덤',
+      mountains: I18n ? I18n.mapName('mountains', true) : '🏔️ 설산',
+      canyon: I18n ? I18n.mapName('canyon', true) : '🏜️ 계곡',
+      hills: I18n ? I18n.mapName('hills', true) : '🌿 구릉',
+      twinpeaks: I18n ? I18n.mapName('twinpeaks', true) : '🌋 쌍봉',
+      terrace: I18n ? I18n.mapName('terrace', true) : '🏛️ 고원'
     };
 
     const compactUi = isSmartphoneScreen();
-    rooms.forEach((r) => {
+    lastLobbyRooms.forEach((r) => {
       const isBusy = r.status !== 'waiting' || r.playerCount >= r.maxPlayers;
       const row = document.createElement('div');
       row.className = 'room-row-card';
 
       const statusLabel =
         r.status === 'playing'
-          ? compactUi
-            ? `전투 ${r.playerCount}인`
-            : `전투중 (${r.playerCount}인)`
+          ? t(compactUi ? 'lobby_status_playing_sm' : 'lobby_status_playing_lg', { n: r.playerCount })
           : r.playerCount >= 2
-          ? compactUi
-            ? `${r.playerCount}/${r.maxPlayers} 입장`
-            : `입장가능 ${r.playerCount}/${r.maxPlayers} (${r.playerCount}인용 가능)`
-          : compactUi
-          ? `${r.playerCount}/${r.maxPlayers} 대기`
-          : `대기중 ${r.playerCount}/${r.maxPlayers}`;
+          ? t(compactUi ? 'lobby_status_open_sm' : 'lobby_status_open_lg', {
+              n: r.playerCount,
+              max: r.maxPlayers
+            })
+          : t(compactUi ? 'lobby_status_wait_sm' : 'lobby_status_wait_lg', {
+              n: r.playerCount,
+              max: r.maxPlayers
+            });
 
       row.innerHTML = `
         <div class="room-row-left">
           <div class="room-row-title">${escapeHtml(r.title)}</div>
           <div class="room-row-meta">
             <span>👑 ${escapeHtml(r.hostName)}</span>
-            <span>${mapNames[r.mapType] || '🎲 랜덤지형'}</span>
+            <span>${escapeHtml(mapNames[r.mapType] || mapNames.random)}</span>
           </div>
         </div>
         <div class="room-row-right">
-          <span class="cap-badge ${isBusy ? 'busy' : 'open'}">${statusLabel}</span>
+          <span class="cap-badge ${isBusy ? 'busy' : 'open'}">${escapeHtml(statusLabel)}</span>
           <button class="join-room-btn" type="button" ${isBusy ? 'disabled' : ''}>
-            ${r.status === 'playing' ? '게임중' : isBusy ? '만원' : '참여 ▶'}
+            ${escapeHtml(
+              r.status === 'playing'
+                ? t('lobby_btn_playing')
+                : isBusy
+                ? t('lobby_btn_full')
+                : t('lobby_btn_join')
+            )}
           </button>
         </div>
       `;
@@ -5403,6 +5483,7 @@
             roomId: r.id,
             nickname: app.nickname,
             tankType: app.myTankType,
+            bonusSupply: Boolean(app.bonusSupplyArmed),
             stats: app.stats
           });
         });
@@ -5428,12 +5509,8 @@
       const compactUi = isSmartphoneScreen();
       modePill.textContent =
         count >= 2
-          ? compactUi
-            ? `${count}인용 (${count}/4)`
-            : `현재 ${count}명 → ${count}인용 게임`
-          : compactUi
-          ? `대기 (${count}/4)`
-          : `유저 대기중 (${count}/4명)`;
+          ? t(compactUi ? 'room_mode_ready_sm' : 'room_mode_ready_lg', { n: count })
+          : t(compactUi ? 'room_mode_wait_sm' : 'room_mode_wait_lg', { n: count });
     }
 
     // Render 4 Player Slots
@@ -5444,7 +5521,10 @@
       const card = document.createElement('div');
 
       if (p) {
-        const tankSpec = Engine.TANK_TYPES[p.tankType] || Engine.TANK_TYPES.cannon;
+        const tankId = Engine.TANK_TYPES[p.tankType] ? p.tankType : 'cannon';
+        const tankSpec = Engine.TANK_TYPES[tankId];
+        const tankLabel = I18n ? I18n.tankName(tankId) : tankSpec.name;
+        const tankSubLbl = I18n ? I18n.tankSub(tankId) : tankSpec.subtitle;
         const isMe = p.id === app.myClientId;
         card.className = `slot-card occupied ${isMe ? 'me-slot' : ''}`;
         const w = (p.stats && p.stats.wins) || 0;
@@ -5452,19 +5532,19 @@
 
         card.innerHTML = `
           <div class="slot-top">
-            <span class="slot-name">${pal.badge} ${escapeHtml(p.nickname)} ${isMe ? '(나)' : ''}</span>
-            ${p.isHost ? '<span class="host-crown">👑 방장</span>' : ''}
+            <span class="slot-name">${pal.badge} ${escapeHtml(p.nickname)} ${isMe ? escapeHtml(t('room_me_tag')) : ''}</span>
+            ${p.isHost ? `<span class="host-crown">${escapeHtml(t('room_host_badge'))}</span>` : ''}
           </div>
           <div class="slot-sub">
-            <span>${tankSpec.icon} ${tankSpec.name} (${tankSpec.subtitle})</span>
-            <span>${w}승 ${l}패</span>
+            <span>${tankSpec.icon} ${escapeHtml(tankLabel)} (${escapeHtml(tankSubLbl)})</span>
+            <span>${escapeHtml(t('room_wl_fmt', { w, l }))}</span>
           </div>
         `;
       } else {
         card.className = 'slot-card empty';
         card.innerHTML = `
-          <div><strong>${i + 1}P 빈 슬롯</strong></div>
-          <div>유저 참여 대기중...</div>
+          <div><strong>${escapeHtml(t('room_empty_slot', { n: i + 1 }))}</strong></div>
+          <div>${escapeHtml(t('room_empty_wait'))}</div>
         `;
       }
       slotsEl.appendChild(card);
@@ -5477,7 +5557,7 @@
       b.classList.toggle('active', b.getAttribute('data-tank') === myTank);
     });
 
-    if (mapLockHint) mapLockHint.textContent = isHost ? '(방장 변경 가능)' : '(방장 전용)';
+    if (mapLockHint) mapLockHint.textContent = isHost ? t('room_map_host_edit') : t('room_map_host_only');
     document.querySelectorAll('#room-map-selector .mini-map-btn').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-map') === (room.mapType || 'random'));
       b.disabled = !isHost;
@@ -5489,15 +5569,15 @@
       guestBanner.classList.add('hidden');
       if (count < 2) {
         startBtn.disabled = true;
-        startBtn.textContent = '⏳ 최소 2명 이상 참여 시 시작 가능 (1/4명)';
+        startBtn.textContent = t('room_start_need');
       } else {
         startBtn.disabled = false;
-        startBtn.textContent = `🚀 ${count}인용 멀티게임 시작! (${count}/4명 참여중)`;
+        startBtn.textContent = t('room_start_ok', { n: count });
       }
     } else {
       startBtn.classList.add('hidden');
       guestBanner.classList.remove('hidden');
-      guestBanner.textContent = `⏳ 방장이 시작하면 ${count}인용 대포 게임이 바로 시작됩니다! (${count}/4명)`;
+      guestBanner.textContent = t('room_guest_wait', { n: count });
     }
   }
 
@@ -5754,15 +5834,14 @@
           });
           const data = await res.json();
           if (data && data.ok) {
-            guideBox.textContent = '✅ 바탕화면에 [탱크 클래시] 바로가기 아이콘이 생성되었습니다!';
+            guideBox.textContent = t('install_ok_win');
             guideBox.classList.remove('hidden');
             setTimeout(() => modal.classList.add('hidden'), 1400);
             return;
           }
         } catch (e) {}
 
-        guideBox.textContent =
-          '📱 모바일 브라우저 메뉴(⋮ 또는 공유 버튼)에서 [홈 화면에 추가]를 선택해 주세요!';
+        guideBox.textContent = t('install_guide_mobile');
         guideBox.classList.remove('hidden');
       });
     }
@@ -5773,6 +5852,9 @@
   // ==========================================
   document.addEventListener('DOMContentLoaded', () => {
     loadSavedProfile();
+    if (I18n) {
+      I18n.setLang(app.lang);
+    }
     const nickInput = document.getElementById('input-nickname');
     if (nickInput) nickInput.value = app.nickname;
     renderHeaderStats();
@@ -5780,9 +5862,40 @@
     if (app.hadAbnormalLossOnBoot) {
       app.hadAbnormalLossOnBoot = false;
       setTimeout(() => {
-        showGlobalToast('⚠️ 이전 게임 중 강제 종료(비정상 이탈)로 인해 1패가 추가되었습니다.', 4000);
+        showGlobalToast(t('toast_boot_abnormal'), 4000);
       }, 450);
     }
+
+    // Language Selector (한글 / ENG / ESP)
+    document.querySelectorAll('#lang-selector .lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextLang = btn.getAttribute('data-lang');
+        if (!nextLang || nextLang === app.lang) return;
+        app.lang = I18n ? I18n.setLang(nextLang) : nextLang;
+        app.langChosenManually = true;
+        saveProfile();
+        syncRewardSupplyUI();
+        if (app.screen === 'lobby') {
+          if (transportMode === 'server') {
+            setWsBadge(
+              ws && ws.readyState === WebSocket.OPEN ? 'connected' : 'disconnected',
+              ws && ws.readyState === WebSocket.OPEN ? 'ws_online' : 'ws_disconnected'
+            );
+          } else if (transportMode === 'serverless') {
+            setWsBadge(
+              mqttConnectedOnce && ws && ws.readyState === WebSocket.OPEN ? 'connected' : 'disconnected',
+              mqttConnectedOnce && ws && ws.readyState === WebSocket.OPEN ? 'ws_online' : 'ws_offline'
+            );
+          } else {
+            setWsBadge('connecting', 'ws_connecting');
+          }
+          renderLobbyList(lastLobbyRooms);
+        }
+        if (app.currentRoom) renderWaitingRoomUI(app.currentRoom);
+        if (app.renderMatch) syncAllBattleHud();
+        playUiClick(600);
+      });
+    });
 
     // Sound Toggle
     const toggleSound = () => {
@@ -5919,7 +6032,7 @@
       btnRewardSingle.addEventListener('click', () => {
         playUiClick(600);
         if (app.bonusSupplyArmed) {
-          alert('이미 다음 전투 풀무장 보급(고폭탄+1 · 더블샷+1 · 수리+1 · HP+15)이 장착되어 있습니다!');
+          alert(t('alert_already_supplied'));
           return;
         }
         requestRewardedAd('single_supply', () => {
@@ -5935,12 +6048,13 @@
       btnRewardRoom.addEventListener('click', () => {
         playUiClick(600);
         if (app.bonusSupplyArmed) {
-          alert('이미 다음 전투 풀무장 보급이 장착되어 있습니다!');
+          alert(t('alert_already_supplied'));
           return;
         }
         requestRewardedAd('room_supply', () => {
           app.bonusSupplyArmed = true;
           syncRewardSupplyUI();
+          netSend({ type: 'set_bonus', bonusSupply: true });
           playFanfareSound('win');
         });
       });
@@ -5969,12 +6083,13 @@
       playUiClick(620);
       ensureNetworkConnected();
       const titleInput = document.getElementById('input-room-title');
-      const title = titleInput.value.trim() || `${app.nickname}의 탱크 클래시 방`;
+      const title = titleInput.value.trim() || t('default_room_title', { nick: app.nickname });
       netSend({
         type: 'create_room',
         title,
         nickname: app.nickname,
         tankType: app.myTankType,
+        bonusSupply: Boolean(app.bonusSupplyArmed),
         mapType: 'random',
         stats: app.stats
       });
@@ -6037,7 +6152,7 @@
         showScreen('single-setup');
       }
       if (penalized) {
-        showGlobalToast('⚠️ 게임 도중 나가기를 선택하여 1패가 추가되었습니다.', 3500);
+        showGlobalToast(t('toast_mid_exit'), 3500);
       }
     });
 
@@ -6085,7 +6200,7 @@
       const rematchBtn = document.getElementById('btn-modal-rematch');
       if (rematchBtn) {
         rematchBtn.disabled = true;
-        rematchBtn.textContent = '⏳ 재대결 대기중...';
+        rematchBtn.textContent = t('modal_btn_rematch_waiting');
       }
       netSend({
         type: 'rematch_vote',

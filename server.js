@@ -658,6 +658,7 @@ function handleClientMessage(client, msg) {
       if (msg.tankType && DaepoEngine.TANK_TYPES[msg.tankType]) {
         client.tankType = msg.tankType;
       }
+      if (typeof msg.bonusSupply === 'boolean') client.bonusSupply = msg.bonusSupply;
       if (msg.stats) client.stats = sanitizeStats(msg.stats);
 
       const roomTitle = String(msg.title || `${client.nickname}의 탱크 클래시 방`).trim().slice(0, 24);
@@ -688,6 +689,7 @@ function handleClientMessage(client, msg) {
       if (msg.tankType && DaepoEngine.TANK_TYPES[msg.tankType]) {
         client.tankType = msg.tankType;
       }
+      if (typeof msg.bonusSupply === 'boolean') client.bonusSupply = msg.bonusSupply;
       if (msg.stats) client.stats = sanitizeStats(msg.stats);
 
       const room = rooms.get(msg.roomId);
@@ -726,6 +728,11 @@ function handleClientMessage(client, msg) {
         client.tankType = msg.tankType;
         sendWaitingRoomUpdate(room);
       }
+      break;
+    }
+
+    case 'set_bonus': {
+      client.bonusSupply = Boolean(msg.bonusSupply);
       break;
     }
 
