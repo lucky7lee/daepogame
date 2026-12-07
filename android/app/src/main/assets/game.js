@@ -9,6 +9,7 @@
 
   const Engine = window.DaepoEngine;
   const I18n = window.TankI18n;
+  const Ranks = window.TankRanks;
   const t = (key, vars) => (I18n ? I18n.t(key, vars) : key);
   const TURN_LIMIT_SEC = 30;
   const REMATCH_LIMIT_SEC = 30;
@@ -23,8 +24,17 @@
     screen: 'menu', // 'menu' | 'single-setup' | 'lobby' | 'room' | 'game'
     mode: 'single', // 'single' | 'multi'
     singleSubMode: 'ai', // 'ai' | 'local'
-    aiCount: 1, // 1->2P, 2->3P, 3->4P, 0->1P practice
+    aiCount: 1, // 1->Ch.1(1:1), 2->Ch.2(1:2), 3->Ch.3(1:3), 0->1P practice
     aiLevel: 1, // 1~30 level progression in Single AI mode
+    selectedChapter: 1, // 1 | 2 | 3
+    selectedStage: 1, // 1~30
+    campaign: {
+      maxChapter: 1,
+      maxStage: 1,
+      ch1Cleared: false,
+      ch2Cleared: false,
+      ch3Cleared: false
+    },
     lastSingleAiOutcome: null, // 'win' | 'lose' | 'draw'
     localCount: 2, // 2~4P pass-and-play
     myTankType: 'cannon',
@@ -618,6 +628,339 @@
     });
   }
 
+  function playGrandCelebrationFanfare(chapter = 1) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Triumphant brass-like arpeggio + grand final chord (even grander for Chapter 3!)
+    const melody =
+      chapter >= 3
+        ? [
+            { f: 523.25, t: 0.0, d: 0.14 },
+            { f: 659.25, t: 0.11, d: 0.14 },
+            { f: 783.99, t: 0.22, d: 0.14 },
+            { f: 1046.5, t: 0.34, d: 0.22 },
+            { f: 987.77, t: 0.56, d: 0.14 },
+            { f: 1046.5, t: 0.70, d: 0.18 },
+            { f: 1318.5, t: 0.90, d: 0.22 },
+            { f: 1567.98, t: 1.12, d: 0.55 }
+          ]
+        : [
+            { f: 523.25, t: 0.0, d: 0.14 },
+            { f: 659.25, t: 0.12, d: 0.14 },
+            { f: 783.99, t: 0.24, d: 0.14 },
+            { f: 1046.5, t: 0.38, d: 0.26 },
+            { f: 1318.5, t: 0.66, d: 0.45 }
+          ];
+
+    melody.forEach((n) => {
+      const osc = ctx.createOscillator();
+      const harm = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      harm.type = 'sawtooth';
+      osc.frequency.setValueAtTime(n.f, now + n.t);
+      harm.frequency.setValueAtTime(n.f * 0.5, now + n.t);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2600;
+      g.gain.setValueAtTime(0.001, now + n.t);
+      g.gain.linearRampToValueAtTime(0.14, now + n.t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+      osc.connect(lp);
+      harm.connect(lp);
+      lp.connect(g).connect(ctx.destination);
+      osc.start(now + n.t);
+      harm.start(now + n.t);
+      osc.stop(now + n.t + n.d + 0.04);
+      harm.stop(now + n.t + n.d + 0.04);
+    });
+
+    // Final shimmering chord
+    const chordStart = chapter >= 3 ? 1.12 : 0.66;
+    const chordNotes = chapter >= 3 ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [523.25, 659.25, 783.99, 1046.5];
+    chordNotes.forEach((freq) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + chordStart);
+      g.gain.setValueAtTime(0.07, now + chordStart);
+      g.gain.exponentialRampToValueAtTime(0.001, now + chordStart + (chapter >= 3 ? 1.15 : 0.78));
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now + chordStart);
+      osc.stop(now + chordStart + (chapter >= 3 ? 1.2 : 0.82));
+    });
+  }
+
+  // ==========================================
+  // Campaign Progression Helpers (Chapters 1~3, Stages 1~30)
+  // ==========================================
+  function toLinearStage(chapter, stage) {
+    const ch = Engine.clamp(Math.round(Number(chapter) || 1), 1, 3);
+    const st = Engine.clamp(Math.round(Number(stage) || 1), 1, 30);
+    return (ch - 1) * 30 + st;
+  }
+
+  function sanitizeCampaignState(raw) {
+    const c = raw && typeof raw === 'object' ? raw : {};
+    let ch1Cleared = Boolean(c.ch1Cleared);
+    let ch2Cleared = Boolean(c.ch2Cleared);
+    let ch3Cleared = Boolean(c.ch3Cleared);
+    let maxChapter = Engine.clamp(Math.round(Number(c.maxChapter) || 1), 1, 3);
+    let maxStage = Engine.clamp(Math.round(Number(c.maxStage) || 1), 1, 30);
+
+    if (ch3Cleared) {
+      ch1Cleared = true;
+      ch2Cleared = true;
+      maxChapter = 3;
+      maxStage = 30;
+    } else if (ch2Cleared) {
+      ch1Cleared = true;
+      if (maxChapter < 3) {
+        maxChapter = 3;
+        maxStage = 1;
+      }
+    } else if (ch1Cleared) {
+      if (maxChapter < 2) {
+        maxChapter = 2;
+        maxStage = 1;
+      }
+    } else {
+      if (maxChapter > 1) {
+        ch1Cleared = true;
+        if (maxChapter > 2) ch2Cleared = true;
+      }
+    }
+
+    return { maxChapter, maxStage, ch1Cleared, ch2Cleared, ch3Cleared };
+  }
+
+  function getMaxLinearStage() {
+    if (app.campaign.ch3Cleared) return 90;
+    return toLinearStage(app.campaign.maxChapter, app.campaign.maxStage);
+  }
+
+  function isChapterUnlocked(chapter) {
+    if (chapter <= 1) return true;
+    if (chapter === 2) return Boolean(app.campaign.ch1Cleared || app.campaign.maxChapter >= 2);
+    if (chapter === 3) return Boolean(app.campaign.ch2Cleared || app.campaign.maxChapter >= 3);
+    return false;
+  }
+
+  function isStageUnlocked(chapter, stage) {
+    return toLinearStage(chapter, stage) <= getMaxLinearStage();
+  }
+
+  function getHighestStageInChapter(chapter) {
+    if (!isChapterUnlocked(chapter)) return 0;
+    if (chapter < app.campaign.maxChapter) return 30;
+    if (chapter === 3 && app.campaign.ch3Cleared) return 30;
+    return app.campaign.maxStage;
+  }
+
+  function setSelectedCampaignStage(chapter, stage) {
+    const ch = Engine.clamp(Math.round(Number(chapter) || 1), 1, 3);
+    const st = Engine.clamp(Math.round(Number(stage) || 1), 1, 30);
+    if (!isStageUnlocked(ch, st)) return false;
+    app.selectedChapter = ch;
+    app.selectedStage = st;
+    app.aiLevel = st;
+    if (app.singleSubMode === 'ai' && app.aiCount > 0) {
+      app.aiCount = ch;
+    }
+    syncCampaignUI();
+    return true;
+  }
+
+  function recordSingleStageVictory(chapter, stage) {
+    const ch = Engine.clamp(Math.round(Number(chapter) || 1), 1, 3);
+    const st = Engine.clamp(Math.round(Number(stage) || 1), 1, 30);
+    const maxLv = Engine.MAX_AI_LEVEL || 30;
+
+    if (st < maxLv) {
+      const nextSt = st + 1;
+      if (toLinearStage(ch, nextSt) > getMaxLinearStage()) {
+        app.campaign.maxChapter = ch;
+        app.campaign.maxStage = nextSt;
+      }
+      app.selectedChapter = ch;
+      app.selectedStage = nextSt;
+      app.aiCount = ch;
+      app.aiLevel = nextSt;
+      saveProfile();
+      syncCampaignUI();
+      return { clearedChapter: 0, newlyUnlockedChapter: 0, isGrandClear: false, nextStage: nextSt };
+    }
+
+    // Cleared Stage 30 of this chapter!
+    let newlyUnlockedChapter = 0;
+    if (ch === 1) {
+      const wasCleared = app.campaign.ch1Cleared;
+      app.campaign.ch1Cleared = true;
+      if (app.campaign.maxChapter < 2) {
+        app.campaign.maxChapter = 2;
+        app.campaign.maxStage = 1;
+      }
+      if (!wasCleared) newlyUnlockedChapter = 2;
+    } else if (ch === 2) {
+      const wasCleared = app.campaign.ch2Cleared;
+      app.campaign.ch2Cleared = true;
+      if (app.campaign.maxChapter < 3) {
+        app.campaign.maxChapter = 3;
+        app.campaign.maxStage = 1;
+      }
+      if (!wasCleared) newlyUnlockedChapter = 3;
+    } else if (ch === 3) {
+      app.campaign.ch3Cleared = true;
+      app.campaign.maxChapter = 3;
+      app.campaign.maxStage = 30;
+    }
+
+    app.selectedChapter = app.campaign.maxChapter;
+    app.selectedStage = app.campaign.maxStage;
+    app.aiCount = app.selectedChapter;
+    app.aiLevel = app.selectedStage;
+    saveProfile();
+    syncCampaignUI();
+
+    return {
+      clearedChapter: ch,
+      newlyUnlockedChapter,
+      isGrandClear: ch === 3,
+      nextStage: app.selectedStage
+    };
+  }
+
+  function populateStageDropdown(selectEl) {
+    if (!selectEl) return;
+    const curVal = `${app.selectedChapter}-${app.selectedStage}`;
+    selectEl.innerHTML = '';
+
+    for (let ch = 1; ch <= 3; ch++) {
+      const grp = document.createElement('optgroup');
+      const unlockedCh = isChapterUnlocked(ch);
+      grp.label = unlockedCh
+        ? t(`stage_opt_ch${ch}`)
+        : `🔒 ${t(`stage_opt_ch${ch}`)}`;
+
+      for (let st = 1; st <= 30; st++) {
+        const opt = document.createElement('option');
+        const unlocked = isStageUnlocked(ch, st);
+        const rankName = Ranks ? Ranks.getRankTitle(st, app.lang) : `Lv.${st}`;
+        opt.value = `${ch}-${st}`;
+        opt.disabled = !unlocked;
+        opt.textContent = unlocked
+          ? t('stage_opt_item', { ch, lv: st, rank: rankName })
+          : `🔒 ${t('stage_opt_item', { ch, lv: st, rank: rankName })}`;
+        if (opt.value === curVal) opt.selected = true;
+        grp.appendChild(opt);
+      }
+      selectEl.appendChild(grp);
+    }
+    selectEl.value = curVal;
+  }
+
+  function syncCampaignUI() {
+    const ch = Engine.clamp(app.selectedChapter || 1, 1, 3);
+    const st = Engine.clamp(app.selectedStage || 1, 1, 30);
+    const rankName = Ranks ? Ranks.getRankTitle(st, app.lang) : `Lv.${st}`;
+    const svgMarkup = Ranks ? Ranks.renderRankBadgeSvg(ch, st) : '🎖️';
+    const isGrand = Boolean(app.campaign.ch3Cleared && ch === 3 && st === 30);
+    const tierCls = `ch-${ch}${st >= 15 ? ' rank-elite' : ''}${st >= 30 ? ' rank-max' : ''}${isGrand ? ' grand-master' : ''}`;
+
+    // 1. Home Menu Rank Badge Slot & Title
+    const badgeSlot = document.getElementById('rank-badge-slot');
+    const badgeSvg = document.getElementById('rank-badge-svg');
+    const badgeLv = document.getElementById('rank-badge-lv');
+    const rankTitlePill = document.getElementById('rank-title-pill');
+    const menuCampPill = document.getElementById('menu-campaign-pill');
+
+    if (badgeSlot) {
+      badgeSlot.className = `rank-badge-slot ${tierCls}`;
+      badgeSlot.title = t('rank_badge_tooltip', {
+        ch,
+        lv: st,
+        rank: rankName,
+        maxCh: app.campaign.maxChapter,
+        maxLv: app.campaign.maxStage
+      });
+    }
+    if (badgeSvg) badgeSvg.innerHTML = svgMarkup;
+    if (badgeLv) badgeLv.textContent = `Lv.${st}`;
+    if (rankTitlePill) {
+      rankTitlePill.className = `rank-title-pill ch-${ch}`;
+      rankTitlePill.textContent = `CH.${ch} · ${rankName}`;
+    }
+    if (menuCampPill) {
+      menuCampPill.className = `menu-campaign-pill ch-${ch}`;
+      menuCampPill.textContent = isGrand
+        ? `👑 CH.3 · Lv.30`
+        : `CH.${ch} · Lv.${st}`;
+    }
+
+    // 2. Stage Selectors (Home Menu & Single Setup)
+    populateStageDropdown(document.getElementById('select-campaign-stage'));
+    populateStageDropdown(document.getElementById('select-setup-stage'));
+
+    // 3. Single Setup Chapter Cards (Lock/Unlock states)
+    const ch2Unlocked = isChapterUnlocked(2);
+    const ch3Unlocked = isChapterUnlocked(3);
+
+    document.querySelectorAll('#panel-ai-count .count-card').forEach((card) => {
+      const cnt = Number(card.getAttribute('data-ai-count'));
+      const cardCh = Number(card.getAttribute('data-chapter') || 0);
+      const locked = (cardCh === 2 && !ch2Unlocked) || (cardCh === 3 && !ch3Unlocked);
+      card.classList.toggle('locked-chapter', locked);
+      card.classList.toggle('active', app.aiCount === cnt);
+    });
+
+    const ch2Sub = document.getElementById('ch2-sub-text');
+    const ch3Sub = document.getElementById('ch3-sub-text');
+    const ch2Badge = document.getElementById('ch2-badge-tag');
+    const ch3Badge = document.getElementById('ch3-badge-tag');
+    if (ch2Sub) {
+      ch2Sub.textContent = ch2Unlocked
+        ? t('ai_2_sub_unlocked', { lv: getHighestStageInChapter(2) })
+        : t('ai_2_sub');
+    }
+    if (ch3Sub) {
+      ch3Sub.textContent = ch3Unlocked
+        ? t('ai_3_sub_unlocked', { lv: getHighestStageInChapter(3) })
+        : t('ai_3_sub');
+    }
+    if (ch2Badge) {
+      ch2Badge.textContent = ch2Unlocked ? t('ch2_badge') : `🔒 ${t('ch2_badge')}`;
+    }
+    if (ch3Badge) {
+      ch3Badge.textContent = ch3Unlocked ? t('ch3_badge') : `🔒 ${t('ch3_badge')}`;
+    }
+
+    // 4. Single Setup Campaign Summary Bar
+    const setupBar = document.getElementById('setup-campaign-bar');
+    const setupSvg = document.getElementById('setup-rank-svg');
+    const setupTitle = document.getElementById('setup-camp-title');
+    const setupSub = document.getElementById('setup-camp-sub');
+    const showSetupBar = app.singleSubMode === 'ai' && app.aiCount > 0;
+    if (setupBar) {
+      setupBar.classList.toggle('hidden', !showSetupBar);
+      setupBar.className = `setup-campaign-bar ch-${ch}${showSetupBar ? '' : ' hidden'}`;
+    }
+    if (setupSvg) setupSvg.innerHTML = svgMarkup;
+    if (setupTitle) {
+      setupTitle.textContent = t('setup_camp_title_fmt', { ch, lv: st, rank: rankName });
+    }
+    if (setupSub) {
+      const maxRank = Ranks ? Ranks.getRankTitle(app.campaign.maxStage, app.lang) : `Lv.${app.campaign.maxStage}`;
+      setupSub.textContent = app.campaign.ch3Cleared
+        ? t('setup_camp_sub_allclear')
+        : t('setup_camp_sub_fmt', {
+            maxCh: app.campaign.maxChapter,
+            maxLv: app.campaign.maxStage,
+            maxRank
+          });
+    }
+  }
+
   // ==========================================
   // Local Storage Persistence & Abnormal Exit Loss Guard
   // ==========================================
@@ -629,6 +972,11 @@
           app.lang = I18n.detectDeviceLanguage();
           I18n.setLang(app.lang);
         }
+        app.campaign = sanitizeCampaignState(null);
+        app.selectedChapter = app.campaign.maxChapter;
+        app.selectedStage = app.campaign.maxStage;
+        app.aiCount = app.selectedChapter;
+        app.aiLevel = app.selectedStage;
         return;
       }
       const parsed = JSON.parse(raw);
@@ -654,6 +1002,13 @@
       if (typeof parsed.soundEnabled === 'boolean') {
         app.soundEnabled = parsed.soundEnabled;
       }
+      app.campaign = sanitizeCampaignState(parsed.campaign);
+      // Always default to the player's highest reached chapter & stage!
+      app.selectedChapter = app.campaign.maxChapter;
+      app.selectedStage = app.campaign.maxStage;
+      app.aiCount = app.selectedChapter;
+      app.aiLevel = app.selectedStage;
+
       // If previous game was force-closed or abnormally terminated mid-match, add +1 loss unconditionally
       if (parsed.pendingAbnormalLoss === true) {
         app.stats.losses += 1;
@@ -671,6 +1026,7 @@
         myTankType: app.myTankType,
         stats: app.stats,
         soundEnabled: app.soundEnabled,
+        campaign: app.campaign,
         pendingAbnormalLoss: Boolean(app.pendingAbnormalLoss)
       };
       if (app.langChosenManually) {
@@ -757,6 +1113,9 @@
     }
 
     syncRewardSupplyUI();
+    if (name === 'menu' || name === 'single-setup') {
+      syncCampaignUI();
+    }
 
     if (name === 'game') {
       requestAnimationFrame(() => {
@@ -1092,6 +1451,8 @@
       seed: exported.seed,
       mapType: exported.mapType,
       aiLevel: exported.aiLevel || app.aiLevel || 1,
+      aiCoopTeam: Boolean(exported.aiCoopTeam),
+      chapter: exported.chapter || app.selectedChapter || 1,
       terrain: new Float32Array(exported.terrain),
       wind: exported.wind,
       windRoundsLeft:
@@ -1124,11 +1485,23 @@
   function startSingleGame() {
     clearAiTimer();
     clearTurnCountdown();
+    closeCelebrationModal();
     document.getElementById('gameover-modal').classList.add('hidden');
 
     app.mode = 'single';
     const maxLv = Engine.MAX_AI_LEVEL || 30;
-    app.aiLevel = Engine.clamp(Math.round(Number(app.aiLevel) || 1), 1, maxLv);
+    const isAiCampaign = app.singleSubMode === 'ai' && app.aiCount > 0;
+    if (isAiCampaign) {
+      const curCh = Engine.clamp(Math.round(Number(app.selectedChapter) || app.aiCount || 1), 1, 3);
+      app.selectedChapter = isChapterUnlocked(curCh) ? curCh : 1;
+      app.aiCount = app.selectedChapter;
+      const maxForCh = Math.max(1, getHighestStageInChapter(app.selectedChapter));
+      app.selectedStage = Engine.clamp(Math.round(Number(app.selectedStage) || maxForCh), 1, maxForCh);
+      app.aiLevel = app.selectedStage;
+    } else {
+      app.aiLevel = Engine.clamp(Math.round(Number(app.aiLevel) || 1), 1, maxLv);
+    }
+
     const aiSpec = Engine.getAiLevelSpec ? Engine.getAiLevelSpec(app.aiLevel) : { level: app.aiLevel, tierName: 'AI' };
     const playerConfigs = [];
 
@@ -1173,6 +1546,8 @@
     app.localEngineMatch = Engine.createMatch({
       mapType: app.selectedMapType,
       aiLevel: app.aiLevel,
+      chapter: isAiCampaign ? app.selectedChapter : 1,
+      aiCoopTeam: isAiCampaign,
       players: playerConfigs
     });
 
@@ -1197,15 +1572,16 @@
       showToast(t('toast_practice_start', { theme: themeName }), 3200);
     } else if (app.singleSubMode === 'ai') {
       showToast(
-        t('toast_ai_start', {
+        t('toast_ai_start_ch', {
+          ch: app.selectedChapter,
           lv: app.aiLevel,
           maxLv,
           tier: localizedTier,
           supply: supplyTag,
-          n: totalP,
+          aiN: app.aiCount,
           theme: themeName
         }),
-        2900
+        3000
       );
     } else {
       showToast(t('toast_local_start', { n: totalP, theme: themeName }), 2600);
@@ -2141,6 +2517,189 @@
     }, 200);
   }
 
+  // ==========================================
+  // Chapter 30 Clear & Grand Conquest Fireworks Overlay
+  // ==========================================
+  let celebRafId = null;
+  let celebParticles = [];
+  let celebRockets = [];
+  let celebBurstTimer = 0;
+
+  function closeCelebrationModal() {
+    if (celebRafId) {
+      cancelAnimationFrame(celebRafId);
+      celebRafId = null;
+    }
+    celebParticles = [];
+    celebRockets = [];
+    const modal = document.getElementById('celebration-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function openCelebrationModal(clearedChapter, isGrandClear) {
+    closeCelebrationModal();
+    const ch = Engine.clamp(Math.round(Number(clearedChapter) || 1), 1, 3);
+    const modal = document.getElementById('celebration-modal');
+    const card = document.getElementById('celebration-card');
+    const badge = document.getElementById('celebration-badge');
+    const showcase = document.getElementById('celebration-rank-showcase');
+    const title = document.getElementById('celebration-title');
+    const desc = document.getElementById('celebration-desc');
+    const unlockPill = document.getElementById('celebration-unlock-pill');
+    const homeBtn = document.getElementById('btn-celebration-home');
+
+    if (!modal) return;
+    playGrandCelebrationFanfare(ch);
+
+    if (card) {
+      card.className = `modal-card celebration-card ch-${ch}${isGrandClear ? ' grand-clear' : ''}`;
+    }
+    if (badge) {
+      badge.textContent = isGrandClear
+        ? t('celeb_grand_badge')
+        : t('celeb_ch_badge', { ch });
+    }
+    if (showcase) {
+      showcase.className = `celebration-rank-showcase ch-${ch}${isGrandClear ? ' grand-clear' : ''}`;
+      showcase.innerHTML = Ranks ? Ranks.renderRankBadgeSvg(ch, 30) : '🏆';
+    }
+    if (title) {
+      title.textContent = isGrandClear
+        ? t('celeb_grand_title')
+        : t(`celeb_ch${ch}_title`);
+    }
+    if (desc) {
+      desc.textContent = isGrandClear
+        ? t('celeb_grand_desc')
+        : t(`celeb_ch${ch}_desc`);
+    }
+    if (unlockPill) {
+      unlockPill.textContent = isGrandClear
+        ? t('celeb_grand_pill')
+        : t(`celeb_ch${ch}_unlock_pill`);
+    }
+    if (homeBtn) {
+      homeBtn.textContent = t('celebration_btn_home');
+    }
+
+    modal.classList.remove('hidden');
+    startCelebrationFireworks(ch, isGrandClear);
+  }
+
+  function startCelebrationFireworks(chapter, isGrandClear) {
+    const cvs = document.getElementById('celebration-canvas');
+    if (!cvs) return;
+    const c = cvs.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const resizeCvs = () => {
+      cvs.width = Math.round(window.innerWidth * dpr);
+      cvs.height = Math.round(window.innerHeight * dpr);
+    };
+    resizeCvs();
+
+    const palettes =
+      chapter >= 3
+        ? ['#fde047', '#fb7185', '#f97316', '#38bdf8', '#c084fc', '#4ade80', '#ffffff']
+        : chapter === 2
+        ? ['#34d399', '#38bdf8', '#fde047', '#818cf8', '#a7f3d0', '#ffffff']
+        : ['#fde047', '#38bdf8', '#fb923c', '#f8fafc', '#fbbf24'];
+
+    const spawnBurst = (bx, by, count) => {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+        const spd = (isGrandClear ? 110 : 85) + Math.random() * (isGrandClear ? 260 : 195);
+        celebParticles.push({
+          x: bx,
+          y: by,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 35,
+          r: 2.2 + Math.random() * 3.4,
+          color: palettes[Math.floor(Math.random() * palettes.length)],
+          life: 1.0 + Math.random() * 0.9,
+          maxLife: 1.9,
+          shape: Math.random() < 0.45 ? 'confetti' : 'spark',
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 9
+        });
+      }
+    };
+
+    const wCss = () => cvs.width / dpr;
+    const hCss = () => cvs.height / dpr;
+
+    // Immediate opening salvo!
+    spawnBurst(wCss() * 0.25, hCss() * 0.28, isGrandClear ? 58 : 38);
+    spawnBurst(wCss() * 0.75, hCss() * 0.26, isGrandClear ? 58 : 38);
+    if (isGrandClear) {
+      spawnBurst(wCss() * 0.5, hCss() * 0.2, 72);
+    }
+
+    let prevTs = performance.now();
+    celebBurstTimer = 0;
+
+    const tick = (nowTs) => {
+      const modal = document.getElementById('celebration-modal');
+      if (!modal || modal.classList.contains('hidden')) {
+        celebRafId = null;
+        return;
+      }
+      const dt = Math.min(0.05, (nowTs - prevTs) / 1000);
+      prevTs = nowTs;
+
+      if (cvs.width !== Math.round(window.innerWidth * dpr) || cvs.height !== Math.round(window.innerHeight * dpr)) {
+        resizeCvs();
+      }
+
+      celebBurstTimer += dt;
+      const burstInterval = isGrandClear ? 0.42 : 0.68;
+      if (celebBurstTimer >= burstInterval) {
+        celebBurstTimer = 0;
+        const rx = wCss() * (0.14 + Math.random() * 0.72);
+        const ry = hCss() * (0.14 + Math.random() * 0.42);
+        spawnBurst(rx, ry, isGrandClear ? 52 : 34);
+      }
+
+      c.save();
+      c.scale(dpr, dpr);
+      c.clearRect(0, 0, wCss(), hCss());
+
+      for (let i = celebParticles.length - 1; i >= 0; i--) {
+        const p = celebParticles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          celebParticles.splice(i, 1);
+          continue;
+        }
+        p.vx *= Math.pow(0.42, dt);
+        p.vy += (p.shape === 'confetti' ? 140 : 210) * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+
+        const alpha = Math.max(0, Math.min(1, p.life / 0.65));
+        c.save();
+        c.globalAlpha = alpha;
+        c.translate(p.x, p.y);
+        c.fillStyle = p.color;
+        if (p.shape === 'confetti') {
+          c.rotate(p.rot);
+          c.fillRect(-p.r * 1.4, -p.r * 0.65, p.r * 2.8, p.r * 1.3);
+        } else {
+          c.beginPath();
+          c.arc(0, 0, p.r, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
+
+      c.restore();
+      celebRafId = requestAnimationFrame(tick);
+    };
+
+    celebRafId = requestAnimationFrame(tick);
+  }
+
   function handleSingleMatchFinished() {
     clearTurnCountdown();
     clearAiTimer();
@@ -2180,43 +2739,54 @@
       subText = t('modal_local_sub', { n: match.players.length });
     } else {
       const maxLv = Engine.MAX_AI_LEVEL || 30;
-      const curLv = Engine.clamp(Math.round(Number(app.aiLevel) || 1), 1, maxLv);
+      const curCh = Engine.clamp(Math.round(Number(match.chapter || app.selectedChapter) || 1), 1, 3);
+      const curLv = Engine.clamp(Math.round(Number(match.aiLevel || app.aiLevel) || 1), 1, maxLv);
+
       if (!match.winnerId) {
         outcome = 'draw';
         app.stats.draws += 1;
         app.lastSingleAiOutcome = 'draw';
-        customBadgeText = `DRAW · LV.${curLv} / ${maxLv}`;
+        customBadgeText = `DRAW · CH.${curCh} LV.${curLv}/${maxLv}`;
         titleText = t('modal_ai_draw_title', { lv: curLv });
         subText = t('modal_ai_draw_sub', { lv: curLv });
         customRematchText = t('modal_ai_retry_btn', { lv: curLv });
+        saveProfile();
       } else if (match.winnerId === app.myClientId) {
         outcome = 'win';
         app.stats.wins += 1;
         app.lastSingleAiOutcome = 'win';
-        if (curLv < maxLv) {
-          const nextSpec = Engine.getAiLevelSpec ? Engine.getAiLevelSpec(curLv + 1) : { tierName: 'AI' };
-          const nextTier = I18n ? I18n.tierName(nextSpec.tierName) : nextSpec.tierName;
-          customBadgeText = `STAGE CLEAR · LV.${curLv} / ${maxLv}`;
-          titleText = t('modal_ai_win_title', { lv: curLv });
-          subText = t('modal_ai_win_sub', { c: app.aiCount, nextLv: curLv + 1, tier: nextTier });
-          customRematchText = t('modal_ai_next_btn', { nextLv: curLv + 1 });
-        } else {
-          customBadgeText = `ALL CLEAR · LV.${maxLv} MASTER`;
-          titleText = t('modal_ai_master_title', { maxLv });
-          subText = t('modal_ai_master_sub', { maxLv });
-          customRematchText = t('modal_ai_master_btn');
+
+        const prog = recordSingleStageVictory(curCh, curLv);
+        app.completedMatchesCount = (app.completedMatchesCount || 0) + 1;
+
+        // Stage 30 Clear -> Trigger Grand Chapter Celebration Overlay!
+        if (prog.clearedChapter > 0) {
+          openCelebrationModal(prog.clearedChapter, prog.isGrandClear);
+          return;
         }
+
+        const nextLv = prog.nextStage;
+        const nextSpec = Engine.getAiLevelSpec ? Engine.getAiLevelSpec(nextLv) : { tierName: 'AI' };
+        const nextTier = I18n ? I18n.tierName(nextSpec.tierName) : nextSpec.tierName;
+        const nextRank = Ranks ? Ranks.getRankTitle(nextLv, app.lang) : `Lv.${nextLv}`;
+        customBadgeText = `CH.${curCh} CLEAR · LV.${curLv}/${maxLv}`;
+        titleText = t('modal_ai_win_title', { lv: curLv });
+        subText =
+          nextLv === 15
+            ? t('modal_ai_win_sub_elite15', { ch: curCh, nextLv, rank: nextRank })
+            : t('modal_ai_win_sub_ch', { ch: curCh, c: app.aiCount, nextLv, tier: nextTier, rank: nextRank });
+        customRematchText = t('modal_ai_next_btn', { nextLv });
       } else {
         outcome = 'lose';
         app.stats.losses += 1;
         app.lastSingleAiOutcome = 'lose';
         const winAi = match.players.find((p) => p.id === match.winnerId);
-        customBadgeText = `DEFEAT · LV.${curLv} / ${maxLv}`;
+        customBadgeText = `DEFEAT · CH.${curCh} LV.${curLv}/${maxLv}`;
         titleText = t('modal_ai_lose_title', { lv: curLv });
         subText = t('modal_ai_lose_sub', { nick: winAi ? winAi.nickname : 'AI', lv: curLv });
         customRematchText = t('modal_ai_retry_btn', { lv: curLv });
+        saveProfile();
       }
-      saveProfile();
     }
 
     app.completedMatchesCount = (app.completedMatchesCount || 0) + 1;
@@ -2323,12 +2893,13 @@
         app.mode === 'single' && app.singleSubMode === 'ai' && !app.renderMatch.isPractice;
       if (showLv) {
         const maxLv = Engine.MAX_AI_LEVEL || 30;
-        const curLv = Engine.clamp(Math.round(Number(app.aiLevel) || 1), 1, maxLv);
+        const curCh = Engine.clamp(Math.round(Number(app.renderMatch.chapter || app.selectedChapter) || 1), 1, 3);
+        const curLv = Engine.clamp(Math.round(Number(app.renderMatch.aiLevel || app.aiLevel) || 1), 1, maxLv);
         const aiSpec = Engine.getAiLevelSpec ? Engine.getAiLevelSpec(curLv) : { tierName: 'AI' };
         const tierLbl = I18n ? I18n.tierName(aiSpec.tierName) : aiSpec.tierName;
-        lvBadge.textContent = `LV.${curLv}/${maxLv}`;
-        lvBadge.title = `LV.${curLv}/${maxLv} (${tierLbl})`;
-        lvBadge.classList.remove('hidden');
+        lvBadge.textContent = `CH.${curCh} LV.${curLv}/${maxLv}`;
+        lvBadge.title = `CH.${curCh} · LV.${curLv}/${maxLv} (${tierLbl})`;
+        lvBadge.className = `level-pill ch-${curCh}`;
       } else {
         lvBadge.classList.add('hidden');
       }
@@ -2822,16 +3393,95 @@
     ctx.save();
     ctx.scale(viewDpr, viewDpr);
 
-    // 1. Sky Gradient (Full Viewport)
+    // 1. Atmospheric Sky Gradient (Full Viewport)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, viewCssH);
     skyGrad.addColorStop(0, theme.skyTop);
-    skyGrad.addColorStop(0.55, theme.skyMid);
+    skyGrad.addColorStop(0.52, theme.skyMid);
     skyGrad.addColorStop(1, theme.skyBot);
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, viewCssW, viewCssH);
 
     const scale = getWorldScale();
     const visWorldW = viewCssW / scale;
+
+    // 1B. Celestial Starfield, Glowing Sun/Moon/Volcanic Orb & Soft Atmospheric Clouds
+    ctx.save();
+    const isNightish = match.mapType === 'mountains' || match.mapType === 'twinpeaks' || match.mapType === 'canyon';
+    if (isNightish) {
+      const starCount = match.mapType === 'twinpeaks' ? 42 : 34;
+      for (let i = 0; i < starCount; i++) {
+        const sx = (((i * 197.3 + (match.seed || 7) * 13) % 1000) / 1000) * viewCssW;
+        const sy = (((i * 89.7 + 41) % 1000) / 1000) * (viewCssH * 0.48);
+        const tw = 0.35 + 0.65 * Math.abs(Math.sin(nowMs * 0.0018 + i * 1.7));
+        const sr = i % 5 === 0 ? 1.8 : 1.1;
+        ctx.fillStyle = match.mapType === 'twinpeaks' && i % 4 === 0
+          ? `rgba(251, 146, 60, ${tw * 0.8})`
+          : `rgba(241, 245, 249, ${tw * 0.78})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Celestial Body (Sun / Moon / Crimson Dusk Sun) with soft atmospheric halo
+    const celX = viewCssW * (match.mapType === 'hills' ? 0.78 : match.mapType === 'terrace' ? 0.72 : 0.22);
+    const celY = viewCssH * (match.mapType === 'canyon' ? 0.34 : 0.21);
+    const celR = Math.max(26, Math.min(54, viewCssH * 0.078));
+    const haloGrad = ctx.createRadialGradient(celX, celY, celR * 0.15, celX, celY, celR * 3.8);
+    if (match.mapType === 'canyon') {
+      haloGrad.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+      haloGrad.addColorStop(0.28, 'rgba(251, 146, 60, 0.42)');
+      haloGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    } else if (match.mapType === 'twinpeaks') {
+      haloGrad.addColorStop(0, 'rgba(245, 208, 254, 0.85)');
+      haloGrad.addColorStop(0.3, 'rgba(192, 132, 252, 0.36)');
+      haloGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+    } else if (match.mapType === 'mountains') {
+      haloGrad.addColorStop(0, 'rgba(241, 245, 249, 0.92)');
+      haloGrad.addColorStop(0.28, 'rgba(125, 211, 252, 0.32)');
+      haloGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    } else {
+      haloGrad.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+      haloGrad.addColorStop(0.28, 'rgba(253, 224, 71, 0.34)');
+      haloGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    }
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(celX, celY, celR * 3.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp core disc
+    ctx.fillStyle =
+      match.mapType === 'mountains'
+        ? 'rgba(248, 250, 252, 0.94)'
+        : match.mapType === 'twinpeaks'
+        ? 'rgba(250, 232, 255, 0.9)'
+        : 'rgba(254, 249, 195, 0.95)';
+    ctx.beginPath();
+    ctx.arc(celX, celY, celR * 0.52, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Drifting Layered Clouds (driven subtly by wind!)
+    const windDrift = ((nowMs * 0.008 * ((match.wind || 0) * 0.35 + 0.4)) % (viewCssW + 260));
+    const cloudColor =
+      match.mapType === 'canyon'
+        ? 'rgba(253, 186, 116, 0.14)'
+        : match.mapType === 'twinpeaks'
+        ? 'rgba(216, 180, 254, 0.12)'
+        : 'rgba(241, 245, 249, 0.16)';
+    ctx.fillStyle = cloudColor;
+    for (let ci = 0; ci < 5; ci++) {
+      let cx = ((ci * 240 + windDrift - app.camera.x * 0.08) % (viewCssW + 260));
+      if (cx < -130) cx += viewCssW + 260;
+      const cy = viewCssH * (0.14 + (ci % 3) * 0.095);
+      const cw = 52 + (ci % 3) * 22;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, cw, cw * 0.28, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - cw * 0.42, cy + 4, cw * 0.62, cw * 0.22, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + cw * 0.44, cy + 5, cw * 0.56, cw * 0.21, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
     // Center world horizontally if ultrawide monitor is wider than WORLD_WIDTH
     let extraMarginPx = 0;
@@ -2842,15 +3492,38 @@
     const shakeX = app.camera.shake ? (Math.random() * 2 - 1) * app.camera.shake : 0;
     const shakeY = app.camera.shake ? (Math.random() * 2 - 1) * app.camera.shake : 0;
 
-    // 2. Parallax Distant Background Ridges
+    // 2. Dual-Layer Parallax Distant Mountain Ridges with Atmospheric Depth
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+    // Far ridge (slower parallax, lighter atmospheric haze)
+    ctx.fillStyle =
+      match.mapType === 'canyon'
+        ? 'rgba(67, 20, 7, 0.34)'
+        : match.mapType === 'twinpeaks'
+        ? 'rgba(59, 7, 100, 0.42)'
+        : 'rgba(15, 23, 42, 0.28)';
     ctx.beginPath();
     ctx.moveTo(0, viewCssH);
     for (let sx = 0; sx <= viewCssW + 24; sx += 24) {
-      const wx = sx / scale + app.camera.x * 0.35;
-      const py =
-        (540 + Math.sin(wx * 0.0028) * 95 + Math.cos(wx * 0.0065) * 45) * scale;
+      const wx = sx / scale + app.camera.x * 0.18;
+      const py = (475 + Math.sin(wx * 0.0021 + 1.2) * 115 + Math.cos(wx * 0.0048) * 48) * scale;
+      ctx.lineTo(sx, py);
+    }
+    ctx.lineTo(viewCssW, viewCssH);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid ridge (deeper contrast + subtle horizon glow rim)
+    ctx.fillStyle =
+      match.mapType === 'canyon'
+        ? 'rgba(45, 14, 10, 0.48)'
+        : match.mapType === 'twinpeaks'
+        ? 'rgba(24, 10, 44, 0.52)'
+        : 'rgba(15, 23, 42, 0.46)';
+    ctx.beginPath();
+    ctx.moveTo(0, viewCssH);
+    for (let sx = 0; sx <= viewCssW + 24; sx += 24) {
+      const wx = sx / scale + app.camera.x * 0.38;
+      const py = (555 + Math.sin(wx * 0.0029) * 92 + Math.cos(wx * 0.0067) * 42) * scale;
       ctx.lineTo(sx, py);
     }
     ctx.lineTo(viewCssW, viewCssH);
@@ -2867,27 +3540,45 @@
     const xStart = Math.max(0, Math.floor(app.camera.x - 20));
     const xEnd = Math.min(Engine.WORLD_WIDTH, Math.ceil(app.camera.x + visWorldW + 20));
 
-    // 3. Wind Particles in Sky
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    // 3. Wind Particles in Sky (sleek angled streaks when wind is strong)
+    const windVal = match.wind || 0;
+    ctx.strokeStyle =
+      match.mapType === 'twinpeaks'
+        ? 'rgba(253, 186, 116, 0.42)'
+        : 'rgba(255, 255, 255, 0.36)';
+    ctx.fillStyle =
+      match.mapType === 'twinpeaks'
+        ? 'rgba(253, 186, 116, 0.45)'
+        : 'rgba(255, 255, 255, 0.38)';
     for (const wf of app.windFlakes) {
       if (wf.x < xStart || wf.x > xEnd) continue;
-      ctx.beginPath();
-      ctx.arc(wf.x, wf.y, wf.r, 0, Math.PI * 2);
-      ctx.fill();
+      if (Math.abs(windVal) >= 4) {
+        ctx.lineWidth = Math.max(1.2, wf.r * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(wf.x, wf.y);
+        ctx.lineTo(wf.x - windVal * 1.4, wf.y - 3);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(wf.x, wf.y, wf.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // 4. Deep Water Back Layer
+    // 4. Deep Water / Lava Back Layer
     ctx.fillStyle = theme.water;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha = 0.58;
     ctx.fillRect(xStart, Engine.WATER_LEVEL, xEnd - xStart, Engine.WORLD_HEIGHT - Engine.WATER_LEVEL);
     ctx.globalAlpha = 1;
 
-    // 5. Destructible Terrain Polygon + Top Crust
+    // 5. Destructible Terrain Polygon + Geological Strata + Top Crust Highlight
     const terrain = match.terrain;
     const soilGrad = ctx.createLinearGradient(0, 260, 0, Engine.WORLD_HEIGHT);
     soilGrad.addColorStop(0, theme.soilTop);
-    soilGrad.addColorStop(1, theme.soilBot);
+    soilGrad.addColorStop(0.55, theme.soilBot);
+    soilGrad.addColorStop(1, '#090d16');
 
+    ctx.save();
     ctx.beginPath();
     ctx.moveTo(xStart, Engine.WORLD_HEIGHT);
     for (let x = xStart; x <= xEnd; x += 2) {
@@ -2899,7 +3590,32 @@
     ctx.fillStyle = soilGrad;
     ctx.fill();
 
-    // Top Crust Stroke (Grass / Snow / Sand / Rock)
+    // Subtle geological strata contours clipped inside the destructible terrain
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+    ctx.lineWidth = 10;
+    for (let band = 0; band < 4; band++) {
+      const yOff = 54 + band * 88;
+      ctx.beginPath();
+      for (let x = xStart; x <= xEnd; x += 24) {
+        const sy = terrain[x] + yOff + Math.sin(x * 0.012 + band * 1.9) * 14;
+        if (x === xStart) ctx.moveTo(x, sy);
+        else ctx.lineTo(x, sy);
+      }
+      ctx.stroke();
+    }
+    // Deep subsurface dark shadow right under top crust
+    ctx.beginPath();
+    for (let x = xStart; x <= xEnd; x += 4) {
+      if (x === xStart) ctx.moveTo(x, terrain[x] + 15);
+      else ctx.lineTo(x, terrain[x] + 15);
+    }
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+    ctx.restore();
+
+    // Top Crust Stroke (Grass / Snow / Sand / Obsidian) + Sunlit Rim Highlight
     ctx.beginPath();
     for (let x = xStart; x <= xEnd; x += 2) {
       if (x === xStart) ctx.moveTo(x, terrain[x] + 5);
@@ -2916,7 +3632,16 @@
       else ctx.lineTo(x, terrain[x] + 1);
     }
     ctx.strokeStyle = theme.crust;
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 5.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let x = xStart; x <= xEnd; x += 3) {
+      if (x === xStart) ctx.moveTo(x, terrain[x] - 0.8);
+      else ctx.lineTo(x, terrain[x] - 0.8);
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
     // 6. Practice Targets (if 1P Practice Mode)
@@ -2992,19 +3717,35 @@
     }
     ctx.globalAlpha = 1;
 
-    // 10. Foreground Animated Water Surface Waves
+    // 10. Foreground Animated Water / Magma Surface Waves with Specular Crest
     ctx.beginPath();
     ctx.moveTo(xStart, Engine.WORLD_HEIGHT);
-    for (let x = xStart; x <= xEnd; x += 18) {
+    for (let x = xStart; x <= xEnd; x += 16) {
       const waveY = Engine.WATER_LEVEL + Math.sin(x * 0.03 + nowMs * 0.004) * 3.5;
       ctx.lineTo(x, waveY);
     }
     ctx.lineTo(xEnd, Engine.WORLD_HEIGHT);
     ctx.closePath();
-    ctx.fillStyle = theme.water;
-    ctx.globalAlpha = 0.72;
+    const waterGrad = ctx.createLinearGradient(0, Engine.WATER_LEVEL - 4, 0, Engine.WORLD_HEIGHT);
+    waterGrad.addColorStop(0, theme.water);
+    waterGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = waterGrad;
+    ctx.globalAlpha = 0.78;
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    ctx.beginPath();
+    for (let x = xStart; x <= xEnd; x += 16) {
+      const waveY = Engine.WATER_LEVEL + Math.sin(x * 0.03 + nowMs * 0.004) * 3.5;
+      if (x === xStart) ctx.moveTo(x, waveY);
+      else ctx.lineTo(x, waveY);
+    }
+    ctx.strokeStyle =
+      match.mapType === 'twinpeaks'
+        ? 'rgba(253, 224, 71, 0.72)'
+        : 'rgba(186, 230, 253, 0.65)';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
 
     // 11. Floating Damage / Heal Popups (clamped horizontally inside screen bounds so text never clips)
     ctx.textAlign = 'center';
@@ -3389,60 +4130,98 @@
     ctx.restore();
   }
 
-  // Draw distinct barrel per tankType ('cannon' | 'duke' | 'multi' | 'laser')
+  // Draw distinct metallic barrel per tankType ('cannon' | 'duke' | 'multi' | 'laser')
   function drawTankBarrelByType(ctx, tankType, color, colorLight, nowMs) {
     const len = Engine.BARREL_LENGTH;
     ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.9;
+
+    const steelGrad = ctx.createLinearGradient(0, -8, 0, 8);
+    steelGrad.addColorStop(0, '#f8fafc');
+    steelGrad.addColorStop(0.42, '#cbd5e1');
+    steelGrad.addColorStop(0.75, '#64748b');
+    steelGrad.addColorStop(1, '#334155');
+
+    const muzzleGrad = ctx.createLinearGradient(0, -9, 0, 9);
+    muzzleGrad.addColorStop(0, colorLight || color);
+    muzzleGrad.addColorStop(0.55, color);
+    muzzleGrad.addColorStop(1, '#1e293b');
 
     if (tankType === 'duke') {
-      // Heavy Duke: Thick twin siege cannons + hydraulic recoil damper + flared heavy muzzle
-      ctx.fillStyle = '#475569';
-      ctx.beginPath();
-      ctx.roundRect(-2, -8.5, 14, 17, 3);
-      ctx.fill();
-      ctx.stroke();
-
-      // Upper & lower heavy barrels
-      ctx.fillStyle = '#cbd5e1';
-      ctx.beginPath();
-      ctx.roundRect(6, -7.2, len - 2, 6.2, 2);
-      ctx.roundRect(6, 1.0, len - 2, 6.2, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Heavy armored siege muzzle block
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.roundRect(len - 3, -8.8, 8, 17.6, 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (tankType === 'multi') {
-      // Crater Multi: Wide 3-tube rocket / heavy mortar pod with glowing warhead tips
+      // Heavy Duke: Twin armored siege barrels + recoil jacket + heavy muzzle brake
       ctx.fillStyle = '#334155';
       ctx.beginPath();
-      ctx.roundRect(0, -8.5, len - 3, 17, 4);
+      ctx.roundRect(-2, -9, 15, 18, 3);
       ctx.fill();
       ctx.stroke();
 
-      // Caution stripe band
-      ctx.fillStyle = color;
-      ctx.fillRect(6, -7.5, 6, 15);
+      // Upper & lower metallic barrels
+      ctx.fillStyle = steelGrad;
+      ctx.beginPath();
+      ctx.roundRect(6, -7.4, len - 1, 6.2, 2);
+      ctx.roundRect(6, 1.2, len - 1, 6.2, 2);
+      ctx.fill();
+      ctx.stroke();
 
-      // 3 stacked rocket warhead tips peeking out
-      const ys = [-5, 0, 5];
+      // Cooling vent slits
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(15, -5.5, 4, 2);
+      ctx.fillRect(15, 3.2, 4, 2);
+
+      // Flared siege muzzle block with amber accent
+      ctx.fillStyle = muzzleGrad;
+      ctx.beginPath();
+      ctx.roundRect(len - 3, -9.2, 8.5, 18.4, 2.4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(len + 1.5, -7.2, 2, 14.4);
+    } else if (tankType === 'multi') {
+      // Crater Multi: Armored 3-tube rocket pod + hazard stripe + glowing warhead cones
+      const podGrad = ctx.createLinearGradient(0, -9, 0, 9);
+      podGrad.addColorStop(0, '#64748b');
+      podGrad.addColorStop(0.45, '#334155');
+      podGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = podGrad;
+      ctx.beginPath();
+      ctx.roundRect(0, -9, len - 2, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Metallic trim & caution band
+      ctx.fillStyle = color;
+      ctx.fillRect(5, -7.8, 6.5, 15.6);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(12.5, -7.8, 2.2, 15.6);
+
+      // 3 glowing rocket warhead tips peeking out
+      const ys = [-5.2, 0, 5.2];
       for (const wy of ys) {
-        ctx.fillStyle = '#f97316';
+        ctx.fillStyle = '#fb923c';
         ctx.beginPath();
-        ctx.arc(len - 2, wy, 2.5, 0, Math.PI * 2);
+        ctx.arc(len - 1.5, wy, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(len - 0.8, wy - 0.6, 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (tankType === 'laser') {
-      // Speed Laser: Long futuristic twin-prong railgun with glowing energy core
-      const longLen = len + 5;
-      // Glowing plasma core beam inside rails
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 2.6;
+      // Speed Laser: Long futuristic twin-prong railgun with pulsing plasma core
+      const longLen = len + 6;
+      const pulse = 0.65 + 0.35 * Math.sin((nowMs || 0) * 0.012);
+
+      // Outer plasma glow
+      ctx.strokeStyle = `rgba(34, 211, 238, ${0.42 * pulse})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(4, 0);
+      ctx.lineTo(longLen, 0);
+      ctx.stroke();
+
+      // Inner incandescent beam
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(4, 0);
       ctx.lineTo(longLen, 0);
@@ -3450,240 +4229,336 @@
 
       // Top & bottom electromagnetic rails
       ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 1.6;
-      ctx.fillStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.fillStyle = steelGrad;
       ctx.beginPath();
-      ctx.roundRect(2, -6, longLen - 2, 3.4, 1.5);
-      ctx.roundRect(2, 2.6, longLen - 2, 3.4, 1.5);
+      ctx.roundRect(2, -6.2, longLen - 2, 3.6, 1.6);
+      ctx.roundRect(2, 2.6, longLen - 2, 3.6, 1.6);
       ctx.fill();
       ctx.stroke();
 
-      // Energy coil rings
-      ctx.fillStyle = color;
-      ctx.fillRect(11, -6.8, 3.5, 13.6);
-      ctx.fillRect(20, -6.8, 3.5, 13.6);
+      // Glowing magnetic coil rings
+      ctx.fillStyle = muzzleGrad;
+      ctx.fillRect(10, -7, 3.6, 14);
+      ctx.fillRect(19, -7, 3.6, 14);
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(11.2, -5.8, 1.2, 11.6);
+      ctx.fillRect(20.2, -5.8, 1.2, 11.6);
     } else {
-      // Classic Cannon: Balanced cylindrical steel barrel + classic muzzle brake
-      ctx.fillStyle = '#cbd5e1';
+      // Classic Cannon: Sleek 3D metallic cylindrical barrel + beveled muzzle brake
+      ctx.fillStyle = steelGrad;
       ctx.beginPath();
-      ctx.roundRect(0, -4.5, len, 9, 3);
+      ctx.roundRect(0, -4.6, len, 9.2, 3);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = color;
+      // Specular highlight along top of barrel
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(3, -3.2, len - 9, 1.4);
+
+      ctx.fillStyle = muzzleGrad;
       ctx.beginPath();
-      ctx.roundRect(len - 6, -6, 7, 12, 2);
+      ctx.roundRect(len - 6, -6.4, 7.5, 12.8, 2.2);
       ctx.fill();
       ctx.stroke();
     }
   }
 
-  // Draw distinct hull, treads/hover-pads, and turret per tankType
+  // Draw distinct metallic 3D hull, treads/hover-pads, highlights, and turret per tankType
   // Drawn in local tank coordinates where (0,0) is ground contact and +X is forward!
   function drawTankBodyByType(ctx, tankType, color, colorDark, colorLight, nowMs) {
+    // Soft grounded shadow under tank
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.5, 23, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const hullGrad = ctx.createLinearGradient(0, -24, 0, -6);
+    hullGrad.addColorStop(0, colorLight || color);
+    hullGrad.addColorStop(0.45, color);
+    hullGrad.addColorStop(1, colorDark || color);
+
+    const turretGrad = ctx.createLinearGradient(0, -32, 0, -14);
+    turretGrad.addColorStop(0, '#ffffff');
+    turretGrad.addColorStop(0.28, colorLight || color);
+    turretGrad.addColorStop(0.85, color);
+    turretGrad.addColorStop(1, colorDark || color);
+
     ctx.strokeStyle = '#090d16';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.9;
 
     if (tankType === 'duke') {
-      // === HEAVY DUKE (Bulky Siege Tank) ===
-      // Rear twin exhaust stacks
+      // === HEAVY DUKE (Armored Siege Fortress Tank) ===
+      // Rear twin chrome exhaust stacks
       ctx.fillStyle = '#475569';
       ctx.beginPath();
-      ctx.roundRect(-22, -25, 5, 11, 2);
-      ctx.roundRect(-16, -23, 4, 9, 2);
+      ctx.roundRect(-22.5, -26, 5.2, 12, 2);
+      ctx.roundRect(-16.2, -23.5, 4.2, 9.5, 2);
       ctx.fill();
       ctx.stroke();
 
       // Extra-wide armored caterpillar treads
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.roundRect(-24, -11, 48, 11, 4);
+      ctx.roundRect(-24.5, -11.2, 49, 11.2, 4.2);
       ctx.fill();
       ctx.stroke();
 
-      // 6 heavy road wheels
-      ctx.fillStyle = '#94a3b8';
+      // 6 metallic road wheels with hubcaps
       for (let wx = -18; wx <= 18; wx += 7.2) {
+        ctx.fillStyle = '#64748b';
         ctx.beginPath();
-        ctx.arc(wx, -5, 2.7, 0, Math.PI * 2);
+        ctx.arc(wx, -5.2, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(wx, -5.2, 1.3, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Armored side skirt plate
+      // Armored side skirt plate with rivets
       ctx.fillStyle = colorDark || color;
       ctx.beginPath();
-      ctx.roundRect(-23, -12, 46, 5, 2);
+      ctx.roundRect(-23.5, -12.4, 47, 5.4, 2);
       ctx.fill();
       ctx.stroke();
 
-      // Tall boxy heavy hull
-      ctx.fillStyle = color;
+      // Tall beveled heavy siege hull
+      ctx.fillStyle = hullGrad;
       ctx.beginPath();
-      ctx.moveTo(-21, -11);
-      ctx.lineTo(-19, -20);
-      ctx.lineTo(18, -20);
-      ctx.lineTo(23, -11);
+      ctx.moveTo(-21.5, -11);
+      ctx.lineTo(-19, -20.5);
+      ctx.lineTo(18.5, -20.5);
+      ctx.lineTo(23.5, -11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Front hazard accent
+      // Top metallic rim & hazard stripe
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-17, -19.2);
+      ctx.lineTo(17, -19.2);
+      ctx.stroke();
+
       ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(14, -18, 4, 5);
+      ctx.fillRect(13.5, -18.2, 4.5, 5.2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(15.2, -18.2, 1.4, 5.2);
 
-      // Angular M1/Siege style blocky turret
-      ctx.fillStyle = colorLight;
+      // Angular composite heavy turret
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.9;
+      ctx.fillStyle = turretGrad;
       ctx.beginPath();
-      ctx.moveTo(-14, -19);
-      ctx.lineTo(-10, -29);
-      ctx.lineTo(10, -29);
-      ctx.lineTo(14, -19);
+      ctx.moveTo(-14.5, -19.2);
+      ctx.lineTo(-10.5, -29.8);
+      ctx.lineTo(10.5, -29.8);
+      ctx.lineTo(14.5, -19.2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else if (tankType === 'multi') {
-      // === CRATER MULTI (Artillery / Multi-Rocket Carrier) ===
-      // Rugged wide treads
-      ctx.fillStyle = '#1e293b';
+
+      // Turret optic visor
+      ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.roundRect(-22, -10, 44, 10, 5);
+      ctx.roundRect(5.5, -27.2, 5.5, 2.8, 1.2);
+      ctx.fill();
+    } else if (tankType === 'multi') {
+      // === CRATER MULTI (Heavy Artillery & Rocket Carrier) ===
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-22.5, -10.2, 45, 10.2, 5);
       ctx.fill();
       ctx.stroke();
 
-      // Caterpillar rollers + orange hubs
+      // Rugged gold-hubbed caterpillar rollers
       for (let wx = -15; wx <= 15; wx += 7.5) {
-        ctx.fillStyle = '#f59e0b';
+        ctx.fillStyle = '#d97706';
         ctx.beginPath();
-        ctx.arc(wx, -5, 2.6, 0, Math.PI * 2);
+        ctx.arc(wx, -5, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(wx, -5, 1.2, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Flat artillery deck chassis + rear ammo rack
-      ctx.fillStyle = color;
+      // Flat armored artillery deck + rear munition pack
+      ctx.fillStyle = hullGrad;
       ctx.beginPath();
-      ctx.roundRect(-21, -16, 42, 7.5, 3);
+      ctx.roundRect(-21.5, -16.4, 43, 7.8, 3);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = colorDark || '#334155';
       ctx.beginPath();
-      ctx.roundRect(-20, -22, 8, 7, 2);
+      ctx.roundRect(-20.5, -23, 8.8, 7.6, 2.2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(-19, -21, 5.8, 2);
 
-      // Tall bulbous artillery launcher dome + top sensor antenna
-      ctx.fillStyle = colorLight;
+      // Tall beveled launcher turret dome
+      ctx.fillStyle = turretGrad;
       ctx.beginPath();
-      ctx.roundRect(-11, -29, 22, 14, 7);
+      ctx.roundRect(-11.5, -29.5, 23, 14.5, 7);
       ctx.fill();
       ctx.stroke();
 
-      // Radar dish on top
+      // Animated pulsing radar dish beacon on top
+      const radarPulse = 0.55 + 0.45 * Math.sin((nowMs || 0) * 0.01);
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(-3, -29);
-      ctx.lineTo(-3, -34);
+      ctx.moveTo(-3, -29.5);
+      ctx.lineTo(-3, -34.5);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(-3, -35, 4, Math.PI * 0.2, Math.PI * 0.9);
+      ctx.arc(-3, -35.5, 4.4, Math.PI * 0.15, Math.PI * 0.9);
       ctx.stroke();
+      ctx.fillStyle = `rgba(254, 240, 138, ${radarPulse})`;
+      ctx.beginPath();
+      ctx.arc(-1.8, -35.8, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     } else if (tankType === 'laser') {
       // === SPEED LASER (Futuristic Hover-Railgun Tank) ===
-      const hoverBob = Math.sin((nowMs || 0) * 0.008) * 1.4;
+      const hoverBob = Math.sin((nowMs || 0) * 0.008) * 1.5;
+      const glowPulse = 0.72 + 0.28 * Math.sin((nowMs || 0) * 0.014);
       ctx.save();
-      ctx.translate(0, -1.5 + hoverBob);
+      ctx.translate(0, -1.6 + hoverBob);
 
-      // Glowing plasma hover thrusters underneath
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+      // Pulsing plasma hover thrusters underneath
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.78 * glowPulse})`;
       ctx.beginPath();
-      ctx.ellipse(-11, -1.5, 8, 2.8, 0, 0, Math.PI * 2);
-      ctx.ellipse(11, -1.5, 8, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(-11, -1.2, 9, 3.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(11, -1.2, 9, 3.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+      ctx.beginPath();
+      ctx.ellipse(-11, -1.4, 4.5, 1.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(11, -1.4, 4.5, 1.4, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Streamlined sci-fi hover skids
+      // Sleek sci-fi hover skids with neon cyan edge
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-22, -4);
-      ctx.lineTo(-17, -9);
-      ctx.lineTo(19, -9);
-      ctx.lineTo(24, -4);
+      ctx.moveTo(-22.5, -4);
+      ctx.lineTo(-17.5, -9.2);
+      ctx.lineTo(19.5, -9.2);
+      ctx.lineTo(24.5, -4);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Sharp forward-swept wedge hull
+      // Forward-swept metallic stealth wedge hull
       ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 2;
-      ctx.fillStyle = color;
+      ctx.lineWidth = 1.9;
+      ctx.fillStyle = hullGrad;
       ctx.beginPath();
-      ctx.moveTo(-21, -8);
-      ctx.lineTo(-15, -16);
-      ctx.lineTo(13, -16);
-      ctx.lineTo(25, -9);
+      ctx.moveTo(-21.5, -8.2);
+      ctx.lineTo(-15.5, -16.6);
+      ctx.lineTo(13.5, -16.6);
+      ctx.lineTo(25.5, -9.2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Sleek stealth prism turret + cyan energy visor
-      ctx.fillStyle = colorLight;
+      // Energy strip along flank
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-12, -15);
-      ctx.lineTo(-5, -25);
-      ctx.lineTo(8, -24);
-      ctx.lineTo(13, -15);
+      ctx.moveTo(-13, -12.4);
+      ctx.lineTo(18, -11.4);
+      ctx.stroke();
+
+      // Stealth prism turret + glowing cyan optic visor
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.9;
+      ctx.fillStyle = turretGrad;
+      ctx.beginPath();
+      ctx.moveTo(-12.5, -15.5);
+      ctx.lineTo(-5.5, -25.6);
+      ctx.lineTo(8.5, -24.6);
+      ctx.lineTo(13.5, -15.5);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#22d3ee';
       ctx.beginPath();
-      ctx.roundRect(2, -22, 7, 3.5, 1.5);
+      ctx.roundRect(1.5, -22.5, 8, 3.6, 1.5);
       ctx.fill();
+      ctx.fillStyle = '#ecfeff';
+      ctx.fillRect(3.2, -21.7, 4.5, 1.2);
 
       ctx.restore();
     } else {
-      // === CLASSIC CANNON (Balanced Standard Tank) ===
+      // === CLASSIC CANNON (Refined Balanced Main Battle Tank) ===
       // Treads
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.roundRect(-20, -9.5, 40, 9.5, 5);
+      ctx.roundRect(-20.5, -9.8, 41, 9.8, 5);
       ctx.fill();
       ctx.stroke();
 
-      // 5 Road wheels
-      ctx.fillStyle = '#94a3b8';
+      // 5 metallic road wheels
       for (let wx = -13; wx <= 13; wx += 6.5) {
+        ctx.fillStyle = '#64748b';
         ctx.beginPath();
-        ctx.arc(wx, -4.5, 2.4, 0, Math.PI * 2);
+        ctx.arc(wx, -4.7, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(wx, -4.7, 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Rounded armored hull + front headlight
-      ctx.fillStyle = color;
+      // Metallic rounded armored hull + specular highlight + warm LED headlight
+      ctx.fillStyle = hullGrad;
       ctx.beginPath();
-      ctx.roundRect(-18, -17, 36, 9.5, 5);
+      ctx.roundRect(-18.5, -17.4, 37, 9.8, 5);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#fef08a';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
       ctx.beginPath();
-      ctx.arc(14, -12.5, 2.2, 0, Math.PI * 2);
+      ctx.roundRect(-14, -15.8, 25, 2.2, 1);
       ctx.fill();
 
-      // Classic hemispherical dome turret + commander hatch
-      ctx.fillStyle = colorLight;
+      ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(0, -16, 11.5, Math.PI, 0);
+      ctx.arc(14.2, -12.6, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hemispherical metallic dome turret + commander hatch + whip antenna
+      ctx.fillStyle = turretGrad;
+      ctx.beginPath();
+      ctx.arc(0, -16.4, 12, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
+      // Whip antenna on rear turret
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(-8, -23);
+      ctx.lineTo(-12, -33);
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(-12, -33, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.8;
       ctx.fillStyle = colorDark || color;
       ctx.beginPath();
-      ctx.roundRect(-5, -29.5, 8, 3, 1.5);
+      ctx.roundRect(-5.2, -30, 8.6, 3.2, 1.5);
       ctx.fill();
       ctx.stroke();
     }
@@ -5788,7 +6663,12 @@
     }
     const nickInput = document.getElementById('input-nickname');
     if (nickInput) nickInput.value = app.nickname;
+    // Sync saved tank selection active card on boot
+    document.querySelectorAll('#single-tank-grid .tank-card').forEach((card) => {
+      card.classList.toggle('active', card.getAttribute('data-tank') === app.myTankType);
+    });
     renderHeaderStats();
+    syncCampaignUI();
     showScreen('menu');
     if (app.hadAbnormalLossOnBoot) {
       app.hadAbnormalLossOnBoot = false;
@@ -5796,6 +6676,48 @@
         showGlobalToast(t('toast_boot_abnormal'), 4000);
       }, 450);
     }
+
+    // Rank Badge Info Tap (shows current rank & highest device record)
+    const rankBadgeBtn = document.getElementById('rank-badge-slot');
+    if (rankBadgeBtn) {
+      rankBadgeBtn.addEventListener('click', () => {
+        playUiClick(620);
+        const curRank = Ranks ? Ranks.getRankTitle(app.selectedStage, app.lang) : `Lv.${app.selectedStage}`;
+        const maxRank = Ranks ? Ranks.getRankTitle(app.campaign.maxStage, app.lang) : `Lv.${app.campaign.maxStage}`;
+        showGlobalToast(
+          t('rank_badge_toast', {
+            ch: app.selectedChapter,
+            lv: app.selectedStage,
+            rank: curRank,
+            maxCh: app.campaign.maxChapter,
+            maxLv: app.campaign.maxStage,
+            maxRank
+          }),
+          3200
+        );
+      });
+    }
+
+    // Campaign Stage Selectors (Home Menu & Single Setup, synced 2-way)
+    const onStageDropdownChange = (e) => {
+      const val = String(e.target.value || '1-1');
+      const parts = val.split('-');
+      const ch = Number(parts[0]) || 1;
+      const st = Number(parts[1]) || 1;
+      if (!setSelectedCampaignStage(ch, st)) {
+        syncCampaignUI();
+        return;
+      }
+      if (app.aiCount === 0) {
+        app.aiCount = ch;
+        syncCampaignUI();
+      }
+      playUiClick(580);
+    };
+    const homeStageSel = document.getElementById('select-campaign-stage');
+    const setupStageSel = document.getElementById('select-setup-stage');
+    if (homeStageSel) homeStageSel.addEventListener('change', onStageDropdownChange);
+    if (setupStageSel) setupStageSel.addEventListener('change', onStageDropdownChange);
 
     // Language Selector (한글 / ENG / ESP)
     document.querySelectorAll('#lang-selector .lang-btn').forEach((btn) => {
@@ -5806,6 +6728,7 @@
         app.langChosenManually = true;
         saveProfile();
         syncRewardSupplyUI();
+        syncCampaignUI();
         if (app.screen === 'lobby') {
           if (transportMode === 'server') {
             setWsBadge(
@@ -5853,6 +6776,7 @@
     document.getElementById('btn-go-single').addEventListener('click', () => {
       if (!validateNickname()) return;
       playUiClick(540);
+      syncCampaignUI();
       showScreen('single-setup');
     });
 
@@ -5909,6 +6833,7 @@
       tabLocal.classList.remove('active');
       panelAi.classList.remove('hidden');
       panelLocal.classList.add('hidden');
+      syncCampaignUI();
       playUiClick(520);
     });
 
@@ -5918,14 +6843,30 @@
       tabAi.classList.remove('active');
       panelLocal.classList.remove('hidden');
       panelAi.classList.add('hidden');
+      syncCampaignUI();
       playUiClick(520);
     });
 
     document.querySelectorAll('#panel-ai-count .count-card').forEach((card) => {
       card.addEventListener('click', () => {
-        app.aiCount = Number(card.getAttribute('data-ai-count'));
-        document.querySelectorAll('#panel-ai-count .count-card').forEach((c) => c.classList.remove('active'));
-        card.classList.add('active');
+        const cnt = Number(card.getAttribute('data-ai-count'));
+        const cardCh = Number(card.getAttribute('data-chapter') || 0);
+        if (cardCh > 0 && !isChapterUnlocked(cardCh)) {
+          playUiClick(240);
+          card.classList.remove('shake-locked');
+          void card.offsetWidth;
+          card.classList.add('shake-locked');
+          showGlobalToast(t(cardCh === 2 ? 'toast_ch2_locked' : 'toast_ch3_locked'), 2800);
+          return;
+        }
+        app.aiCount = cnt;
+        if (cardCh > 0) {
+          app.selectedChapter = cardCh;
+          const highestInCh = Math.max(1, getHighestStageInChapter(cardCh));
+          app.selectedStage = highestInCh;
+          app.aiLevel = highestInCh;
+        }
+        syncCampaignUI();
         playUiClick(550);
       });
     });
@@ -5993,8 +6934,10 @@
 
     document.getElementById('btn-start-single').addEventListener('click', () => {
       playUiClick(660);
-      app.aiLevel = 1;
       app.lastSingleAiOutcome = null;
+      if (app.singleSubMode === 'ai' && app.aiCount > 0) {
+        app.aiLevel = app.selectedStage;
+      }
       startSingleGame();
     });
 
@@ -6141,15 +7084,26 @@
 
     const proceedSingleRematch = () => {
       document.getElementById('gameover-modal').classList.add('hidden');
+      // Note: recordSingleStageVictory() already advanced app.selectedStage/app.aiLevel on victory!
       if (app.singleSubMode === 'ai' && app.aiCount > 0) {
-        const maxLv = Engine.MAX_AI_LEVEL || 30;
-        if (app.lastSingleAiOutcome === 'win') {
-          app.aiLevel = app.aiLevel < maxLv ? app.aiLevel + 1 : 1;
-        }
+        app.aiLevel = app.selectedStage;
         app.lastSingleAiOutcome = null;
       }
       startSingleGame();
     };
+
+    const btnCelebrationHome = document.getElementById('btn-celebration-home');
+    if (btnCelebrationHome) {
+      btnCelebrationHome.addEventListener('click', () => {
+        playUiClick(560);
+        clearTurnCountdown();
+        clearPostGameRematchCountdown();
+        clearAiTimer();
+        closeCelebrationModal();
+        syncCampaignUI();
+        showScreen('menu');
+      });
+    }
 
     const btnModalRewardRetry = document.getElementById('btn-modal-reward-retry');
     if (btnModalRewardRetry) {
@@ -6241,6 +7195,12 @@
 
     // Native Android hardware Back button / gesture handler
     window.handleAndroidBack = function () {
+      const celebModal = document.getElementById('celebration-modal');
+      if (celebModal && !celebModal.classList.contains('hidden')) {
+        const homeBtn = document.getElementById('btn-celebration-home');
+        if (homeBtn) homeBtn.click();
+        return true;
+      }
       const gameoverModal = document.getElementById('gameover-modal');
       if (gameoverModal && !gameoverModal.classList.contains('hidden')) {
         if (app.mode === 'multi') {

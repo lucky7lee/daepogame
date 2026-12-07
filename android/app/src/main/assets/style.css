@@ -3709,3 +3709,651 @@ input {
     font-size: 0.5rem;
   }
 }
+
+/* ==========================================
+   RANK BADGE PROFILE BAR, STAGE SELECTOR & 3-CHAPTER CAMPAIGN UI
+   ========================================== */
+.id-card {
+  width: 100%;
+  max-width: 520px;
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.88));
+  border: 2px solid rgba(56, 189, 248, 0.36);
+  border-radius: 18px;
+  padding: 8px 10px;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.2s, box-shadow 0.2s;
+  min-width: 0;
+}
+.profile-row:focus-within {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2), 0 12px 28px rgba(2, 6, 23, 0.55);
+}
+.profile-row.input-error {
+  border-color: var(--accent-red);
+  animation: shakeX 0.32s ease;
+}
+
+/* Rank Badge Slot (In front of Nickname) */
+.rank-badge-slot {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 14px;
+  border: 2px solid rgba(148, 163, 184, 0.48);
+  background: radial-gradient(circle at 30% 25%, rgba(51, 65, 85, 0.95), rgba(15, 23, 42, 0.98));
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.16s, box-shadow 0.2s, border-color 0.2s;
+}
+.rank-badge-slot:hover {
+  transform: translateY(-1px) scale(1.03);
+}
+.rank-badge-slot:active {
+  transform: scale(0.95);
+}
+
+.rank-badge-svg {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.rank-badge-lv {
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1.1;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Chapter 1 Rank Badge Visuals */
+.rank-badge-slot.ch-1 {
+  border-color: rgba(148, 163, 184, 0.65);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.55);
+}
+.rank-badge-slot.ch-1.rank-elite {
+  border-color: rgba(251, 191, 36, 0.78);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+}
+.rank-badge-slot.ch-1.rank-max {
+  border-color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.58);
+}
+
+/* Chapter 2 Rank Badge Visuals (Electric Emerald + Sapphire Neon + Gloss Sweep) */
+.rank-badge-slot.ch-2 {
+  border-color: #34d399;
+  background: radial-gradient(circle at 30% 25%, rgba(6, 78, 59, 0.95), rgba(12, 74, 110, 0.96));
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.5), 0 0 28px rgba(56, 189, 248, 0.28);
+  animation: ch2BadgePulse 2.4s ease-in-out infinite;
+}
+.rank-badge-slot.ch-2::after {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: -80%;
+  width: 60%;
+  height: 220%;
+  background: linear-gradient(90deg, transparent, rgba(167, 243, 208, 0.45), transparent);
+  transform: rotate(25deg);
+  animation: rankShimmer 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Chapter 3 Rank Badge Visuals (Mythic Imperial Gold + Crimson + Prism Aura) */
+.rank-badge-slot.ch-3 {
+  border-color: #fde047;
+  background: radial-gradient(circle at 35% 25%, rgba(127, 29, 29, 0.95), rgba(59, 7, 100, 0.96));
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.7), 0 0 32px rgba(244, 63, 94, 0.52), 0 0 46px rgba(192, 132, 252, 0.35);
+  animation: ch3BadgeAura 2.0s ease-in-out infinite;
+}
+.rank-badge-slot.ch-3::after {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: -80%;
+  width: 68%;
+  height: 220%;
+  background: linear-gradient(90deg, transparent, rgba(254, 240, 138, 0.65), rgba(244, 114, 182, 0.35), transparent);
+  transform: rotate(25deg);
+  animation: rankShimmer 2.1s ease-in-out infinite;
+  pointer-events: none;
+}
+.rank-badge-slot.grand-master {
+  border-color: #ffffff;
+  box-shadow: 0 0 22px rgba(254, 240, 138, 0.95), 0 0 40px rgba(249, 115, 22, 0.72), 0 0 58px rgba(236, 72, 153, 0.5);
+}
+
+@keyframes rankShimmer {
+  0%, 35% {
+    left: -95%;
+  }
+  75%, 100% {
+    left: 145%;
+  }
+}
+
+@keyframes ch2BadgePulse {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(52, 211, 153, 0.45), 0 0 24px rgba(56, 189, 248, 0.26);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(52, 211, 153, 0.78), 0 0 36px rgba(56, 189, 248, 0.46);
+  }
+}
+
+@keyframes ch3BadgeAura {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(253, 224, 71, 0.72), 0 0 32px rgba(244, 63, 94, 0.48), 0 0 44px rgba(192, 132, 252, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 26px rgba(254, 240, 138, 0.95), 0 0 44px rgba(249, 115, 22, 0.68), 0 0 58px rgba(236, 72, 153, 0.52);
+  }
+}
+
+/* Nickname Wrap (Middle) */
+.nick-input-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nick-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nick-meta-row .id-tag {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.rank-title-pill {
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+}
+.rank-title-pill.ch-2 {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+.rank-title-pill.ch-3 {
+  border-color: rgba(253, 224, 71, 0.65);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.26), rgba(236, 72, 153, 0.24));
+  color: #fef08a;
+}
+
+.nick-input-wrap #input-nickname {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0 2px;
+  font-size: 0.96rem;
+}
+
+/* Stage Selector Wrap (Beside Nickname) */
+.stage-select-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.stage-select-lbl {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #fbbf24;
+  text-align: center;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.stage-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: rgba(15, 23, 42, 0.96);
+  background-image: linear-gradient(45deg, transparent 50%, #38bdf8 50%),
+    linear-gradient(135deg, #38bdf8 50%, transparent 50%);
+  background-position: calc(100% - 11px) 50%, calc(100% - 6px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  border-radius: 10px;
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 6px 22px 6px 8px;
+  max-width: 132px;
+  min-width: 106px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.16s, background-color 0.16s;
+}
+.stage-select:focus {
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25);
+}
+.stage-select option,
+.stage-select optgroup {
+  background: #0f172a;
+  color: #f8fafc;
+}
+.stage-select option:disabled {
+  color: #64748b;
+}
+
+/* Home Menu Single Card Campaign Pill */
+.mode-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.menu-campaign-pill {
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  color: #bae6fd;
+  white-space: nowrap;
+}
+.menu-campaign-pill.ch-2 {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.6);
+  color: #6ee7b7;
+}
+.menu-campaign-pill.ch-3 {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.3), rgba(236, 72, 153, 0.28));
+  border-color: rgba(253, 224, 71, 0.72);
+  color: #fef08a;
+}
+
+/* Single Setup Chapter Badges, Locked State & Summary Bar */
+.c-badge.ch-badge-1 {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+.c-badge.ch-badge-2 {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+}
+.c-badge.ch-badge-3 {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.32), rgba(244, 63, 94, 0.28));
+  color: #fde047;
+}
+
+.count-card.locked-chapter {
+  opacity: 0.56;
+  filter: grayscale(0.45);
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.34);
+  cursor: not-allowed;
+}
+.count-card.locked-chapter:hover {
+  transform: none;
+  border-color: rgba(248, 113, 113, 0.55);
+}
+.count-card.shake-locked {
+  animation: shakeX 0.32s ease;
+}
+
+.setup-campaign-bar {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.36);
+}
+.setup-campaign-bar.ch-2 {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.32), rgba(15, 23, 42, 0.9));
+}
+.setup-campaign-bar.ch-3 {
+  border-color: rgba(253, 224, 71, 0.58);
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.35), rgba(59, 7, 100, 0.32), rgba(15, 23, 42, 0.92));
+}
+
+.setup-camp-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.setup-rank-svg {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setup-camp-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.setup-camp-meta strong {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.setup-camp-meta span {
+  font-size: 0.69rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setup-stage-select {
+  max-width: 146px;
+}
+
+/* Battle Topbar Chapter Level Pill Accents */
+.level-pill.ch-2 {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(14, 165, 233, 0.28));
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #a7f3d0;
+}
+.level-pill.ch-3 {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.32), rgba(244, 63, 94, 0.32));
+  border-color: rgba(253, 224, 71, 0.78);
+  color: #fef08a;
+}
+
+/* ==========================================
+   CHAPTER 30 CLEAR & GRAND CONQUEST CELEBRATION MODAL
+   ========================================== */
+.celebration-backdrop {
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.76) 0%, rgba(2, 6, 23, 0.92) 100%);
+  z-index: 130;
+}
+
+.celebration-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 131;
+}
+
+.celebration-card {
+  position: relative;
+  z-index: 132;
+  max-width: 440px;
+  padding: 26px 22px 24px;
+  border-width: 2px;
+  border-color: rgba(253, 224, 71, 0.72);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.98) 100%);
+  box-shadow: 0 0 42px rgba(251, 191, 36, 0.32), 0 24px 56px rgba(0, 0, 0, 0.75);
+  animation: celebPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.celebration-card.ch-2 {
+  border-color: #34d399;
+  box-shadow: 0 0 48px rgba(52, 211, 153, 0.45), 0 0 72px rgba(56, 189, 248, 0.28), 0 24px 56px rgba(0, 0, 0, 0.8);
+}
+.celebration-card.ch-3,
+.celebration-card.grand-clear {
+  border-color: #fde047;
+  background: linear-gradient(165deg, rgba(69, 10, 10, 0.96) 0%, rgba(59, 7, 100, 0.96) 52%, rgba(15, 23, 42, 0.98) 100%);
+  box-shadow: 0 0 58px rgba(253, 224, 71, 0.62), 0 0 92px rgba(244, 63, 94, 0.45), 0 24px 60px rgba(0, 0, 0, 0.85);
+}
+
+@keyframes celebPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.celebration-badge {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.28), rgba(249, 115, 22, 0.28));
+  border: 1px solid rgba(253, 224, 71, 0.7);
+  color: #fef08a;
+}
+
+.celebration-rank-showcase {
+  width: 112px;
+  height: 112px;
+  margin: 6px 0 4px;
+  padding: 8px;
+  border-radius: 26px;
+  border: 2.5px solid #fde047;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.26), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 32px rgba(253, 224, 71, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: celebBadgeFloat 2.2s ease-in-out infinite;
+}
+.celebration-rank-showcase.ch-2 {
+  border-color: #34d399;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.32), rgba(12, 74, 110, 0.92));
+  box-shadow: 0 0 36px rgba(52, 211, 153, 0.65);
+}
+.celebration-rank-showcase.ch-3,
+.celebration-rank-showcase.grand-clear {
+  width: 126px;
+  height: 126px;
+  border-color: #ffffff;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.38), rgba(127, 29, 29, 0.92));
+  box-shadow: 0 0 44px rgba(254, 240, 138, 0.9), 0 0 70px rgba(244, 63, 94, 0.65);
+}
+
+@keyframes celebBadgeFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
+.celebration-title {
+  font-size: 1.38rem;
+  font-weight: 900;
+  line-height: 1.3;
+  background: linear-gradient(90deg, #ffffff, #fef08a, #fb923c);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.celebration-desc {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.celebration-unlock-pill {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.celebration-card.grand-clear .celebration-unlock-pill {
+  border-color: rgba(253, 224, 71, 0.85);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.25), rgba(236, 72, 153, 0.25));
+  color: #fef08a;
+}
+
+.celebration-actions {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.celebration-home-btn {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(254, 240, 138, 0.75);
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 55%, #ec4899 100%);
+  color: #ffffff;
+  font-size: 0.94rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(234, 88, 12, 0.45);
+  transition: transform 0.14s, filter 0.15s;
+}
+.celebration-home-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.celebration-home-btn:active {
+  transform: scale(0.97);
+}
+
+/* Mobile Responsive Refinements for Profile Row & Campaign UI */
+@media (max-width: 680px) {
+  .profile-row {
+    gap: 7px;
+    padding: 7px 8px;
+    border-radius: 15px;
+  }
+  .rank-badge-slot {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    border-radius: 12px;
+  }
+  .rank-badge-svg {
+    width: 40px;
+    height: 40px;
+  }
+  .nick-meta-row .id-tag {
+    font-size: 0.65rem;
+  }
+  .rank-title-pill {
+    font-size: 0.6rem;
+    padding: 1px 6px;
+  }
+  .nick-input-wrap #input-nickname {
+    font-size: 0.9rem;
+  }
+  .stage-select-wrap {
+    padding-left: 6px;
+  }
+  .stage-select {
+    font-size: 0.68rem;
+    padding: 5px 19px 5px 6px;
+    min-width: 96px;
+    max-width: 112px;
+  }
+  .setup-campaign-bar {
+    padding: 8px 9px;
+    gap: 8px;
+  }
+  .setup-rank-svg {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+  }
+  .setup-camp-meta strong {
+    font-size: 0.76rem;
+  }
+  .setup-camp-meta span {
+    font-size: 0.64rem;
+  }
+  .setup-stage-select {
+    max-width: 116px;
+  }
+  .celebration-title {
+    font-size: 1.2rem;
+  }
+}
+
+@media (max-width: 390px) {
+  .profile-row {
+    gap: 6px;
+    padding: 6px 7px;
+  }
+  .rank-badge-slot {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+  }
+  .rank-badge-svg {
+    width: 36px;
+    height: 36px;
+  }
+  .nick-meta-row .id-tag {
+    display: none;
+  }
+  .nick-input-wrap #input-nickname {
+    font-size: 0.84rem;
+  }
+  .stage-select {
+    font-size: 0.63rem;
+    min-width: 86px;
+    max-width: 98px;
+    padding: 5px 16px 5px 5px;
+  }
+}

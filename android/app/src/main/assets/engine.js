@@ -29,32 +29,63 @@
   function getAiLevelSpec(rawLevel) {
     const level = clamp(Math.round(Number(rawLevel) || 1), 1, MAX_AI_LEVEL);
     const t = (level - 1) / (MAX_AI_LEVEL - 1); // 0.0 at Lv.1 -> 1.0 at Lv.30
+    const isElite = level >= 15;
+    // Normalized progress inside Lv.1~14 (0..1) and inside Lv.15~30 (0..1)
+    const earlyT = clamp((level - 1) / 13, 0, 1);
+    const eliteT = isElite ? clamp((level - 15) / 15, 0, 1) : 0;
 
     let tierName = '훈련병';
     if (level >= 30) tierName = '전설보스';
     else if (level >= 26) tierName = '마스터';
     else if (level >= 21) tierName = '에이스';
-    else if (level >= 16) tierName = '정예병';
-    else if (level >= 11) tierName = '숙련병';
-    else if (level >= 6) tierName = '일반병';
+    else if (level >= 15) tierName = '정예병';
+    else if (level >= 10) tierName = '숙련병';
+    else if (level >= 5) tierName = '일반병';
 
+    // Sharp difficulty jump starting at Lv.15, escalating to supreme AI at Lv.30!
+    if (!isElite) {
+      return {
+        level,
+        t,
+        isElite: false,
+        tierName,
+        hpScale: +(0.78 + 0.24 * earlyT).toFixed(2), // 0.78 -> 1.02
+        dmgScale: +(0.70 + 0.26 * earlyT).toFixed(2), // 0.70 -> 0.96
+        initAngleScatter: +(18.5 - 9.5 * earlyT).toFixed(2), // 18.5 -> 9.0 deg
+        initPowerScatterMin: +(18.0 - 11.5 * earlyT).toFixed(2), // 18.0 -> 6.5
+        initPowerScatterMax: +(31.0 - 18.5 * earlyT).toFixed(2), // 31.0 -> 12.5
+        windFactor: +clamp((level - 1) / 18, 0, 0.72).toFixed(2), // 0 -> 0.72
+        zeroingDecayBase: +(0.82 - 0.28 * earlyT).toFixed(2), // 0.82 -> 0.54
+        baseZeroAngErr: +(13.5 - 7.0 * earlyT).toFixed(2), // 13.5 -> 6.5
+        baseZeroPowErr: +(24.0 - 12.5 * earlyT).toFixed(2), // 24.0 -> 11.5
+        minPowerNoiseFloor: +(7.5 * Math.pow(1 - earlyT * 0.65, 1.2)).toFixed(2),
+        healChance: level <= 4 ? 0 : +(0.18 + 0.34 * earlyT).toFixed(2),
+        specialWeaponChance: level <= 5 ? 0 : +(0.18 + 0.34 * earlyT).toFixed(2),
+        scatterChance: level <= 6 ? 0.08 : +(0.14 + 0.18 * earlyT).toFixed(2),
+        humanTargetBonus: Math.round(90 + 110 * earlyT)
+      };
+    }
+
+    // Elite & Supreme AI (Lv.15 ~ Lv.30): dramatically stronger tactics, ballistic wind solver from shot 1, rapid zeroing!
     return {
       level,
       t,
+      isElite: true,
       tierName,
-      hpScale: +(0.78 + 0.50 * Math.pow(t, 1.15)).toFixed(2),
-      dmgScale: +(0.72 + 0.50 * Math.pow(t, 1.15)).toFixed(2),
-      initAngleScatter: 19 - 17.5 * t,
-      initPowerScatterMin: 20 * Math.pow(1 - t, 1.35) + 0.5,
-      initPowerScatterMax: 34 * Math.pow(1 - t, 1.35) + 2.0,
-      windFactor: clamp((level - 2) / 22, 0, 1),
-      zeroingDecayBase: 0.80 - 0.62 * Math.pow(t, 0.85),
-      baseZeroAngErr: 14 * (1 - 0.82 * t),
-      baseZeroPowErr: 25 * (1 - 0.85 * t),
-      minPowerNoiseFloor: 8.5 * Math.pow(Math.max(0, 1 - t * 1.35), 1.4),
-      healChance: level <= 4 ? 0 : clamp(0.15 + 0.78 * t, 0.15, 0.92),
-      specialWeaponChance: level <= 5 ? 0 : clamp(0.18 + 0.72 * t, 0.18, 0.90),
-      humanTargetBonus: Math.round(140 * Math.pow(t, 1.2))
+      hpScale: +(1.12 + 0.33 * Math.pow(eliteT, 1.05)).toFixed(2), // 1.12 -> 1.45
+      dmgScale: +(1.08 + 0.30 * Math.pow(eliteT, 1.05)).toFixed(2), // 1.08 -> 1.38
+      initAngleScatter: +(4.6 - 4.1 * Math.pow(eliteT, 0.9)).toFixed(2), // 4.6 -> 0.5 deg
+      initPowerScatterMin: +(2.6 - 2.5 * Math.pow(eliteT, 0.95)).toFixed(2), // 2.6 -> 0.1
+      initPowerScatterMax: +(6.0 - 5.2 * Math.pow(eliteT, 0.95)).toFixed(2), // 6.0 -> 0.8
+      windFactor: +clamp(0.82 + 0.18 * eliteT, 0.82, 1.0).toFixed(2), // 0.82 -> 1.00
+      zeroingDecayBase: +(0.40 - 0.28 * Math.pow(eliteT, 0.9)).toFixed(2), // 0.40 -> 0.12
+      baseZeroAngErr: +(3.6 - 3.2 * Math.pow(eliteT, 0.95)).toFixed(2), // 3.6 -> 0.4
+      baseZeroPowErr: +(6.2 - 5.3 * Math.pow(eliteT, 0.95)).toFixed(2), // 6.2 -> 0.9
+      minPowerNoiseFloor: +(1.8 * Math.pow(1 - eliteT * 0.92, 1.25)).toFixed(2), // 1.8 -> ~0.08
+      healChance: +(0.62 + 0.34 * eliteT).toFixed(2), // 0.62 -> 0.96
+      specialWeaponChance: +(0.60 + 0.34 * eliteT).toFixed(2), // 0.60 -> 0.94
+      scatterChance: +(0.44 + 0.30 * eliteT).toFixed(2), // 0.44 -> 0.74
+      humanTargetBonus: 500
     };
   }
 
@@ -568,13 +599,20 @@
       };
     });
 
-    // Face nearest opponent initially
+    const aiCoopTeam = Boolean(
+      options && options.aiCoopTeam !== undefined
+        ? options.aiCoopTeam
+        : players.some((p) => p.isAi) && players.filter((p) => !p.isAi).length === 1
+    );
+
+    // Face nearest opponent initially (in AI coop chapters, all AIs face the human player!)
     if (players.length >= 2) {
       for (const p of players) {
         let nearest = null;
         let bestD = Infinity;
         for (const other of players) {
           if (other.id === p.id) continue;
+          if (aiCoopTeam && p.isAi && other.isAi) continue;
           const d = Math.abs(other.x - p.x);
           if (d < bestD) {
             bestD = d;
@@ -600,6 +638,8 @@
     return {
       seed,
       aiLevel,
+      aiCoopTeam,
+      chapter: clamp(Math.round(Number(options && options.chapter) || 1), 1, 3),
       rngState: Math.floor(rng() * 2147483640) + 1,
       mapType,
       spawnDistanceTier,
@@ -815,6 +855,7 @@
         for (const p of match.players) {
           if (!p.alive) continue;
           if (p.id === shooter.id && step < ignoreSelfSteps) continue;
+          if (match.aiCoopTeam && shooter.isAi && p.isAi && p.id !== shooter.id) continue;
           const cx = p.x;
           const cy = p.y - 13;
           const dx = x - cx;
@@ -889,14 +930,35 @@
   function advanceTurnAndCheckWinner(match) {
     const alivePlayers = match.players.filter((p) => p.alive);
 
-    if (!match.isPractice && alivePlayers.length <= 1) {
+    if (match.isPractice) {
+      if (alivePlayers.length === 0) {
+        match.status = 'finished';
+        match.winnerId = null;
+        return;
+      }
+    } else if (match.aiCoopTeam) {
+      // 1 vs N Chapter Mode: Human wins only when ALL AIs are defeated;
+      // AI team wins immediately if the human player is eliminated!
+      const aliveHumans = alivePlayers.filter((p) => !p.isAi);
+      const aliveAis = alivePlayers.filter((p) => p.isAi);
+      if (aliveHumans.length === 0 && aliveAis.length === 0) {
+        match.status = 'finished';
+        match.winnerId = null;
+        return;
+      }
+      if (aliveHumans.length === 0) {
+        match.status = 'finished';
+        match.winnerId = aliveAis[0].id;
+        return;
+      }
+      if (aliveAis.length === 0) {
+        match.status = 'finished';
+        match.winnerId = aliveHumans[0].id;
+        return;
+      }
+    } else if (alivePlayers.length <= 1) {
       match.status = 'finished';
       match.winnerId = alivePlayers.length === 1 ? alivePlayers[0].id : null;
-      return;
-    }
-    if (match.isPractice && alivePlayers.length === 0) {
-      match.status = 'finished';
-      match.winnerId = null;
       return;
     }
 
@@ -984,6 +1046,10 @@
 
       for (const target of match.players) {
         if (!target.alive) continue;
+        // In Chapter 1:2 / 1:3 AI Co-op mode, AI teammates do not deal friendly-fire damage to each other
+        if (match.aiCoopTeam && shooter.isAi && target.isAi && target.id !== shooter.id) {
+          continue;
+        }
         const cx = target.x;
         const cy = target.y - 13;
         const dist = Math.hypot(trace.hitX - cx, trace.hitY - cy);
@@ -1436,8 +1502,9 @@
     const rSeed = stepMatchRng(match);
     const rng = mulberry32(Math.floor(rSeed * 2147483640) + match.turnNumber * 131 + aiIdx * 17);
 
-    // 1. Emergency Repair if low HP (scaled by AI level)
-    if (ai.hp <= 42 && ai.ammo.heal > 0 && aiSpec.healChance > 0 && rng() < aiSpec.healChance) {
+    // 1. Emergency Repair if low HP (scaled by AI level; Lv.15+ heals proactively)
+    const healHpThreshold = aiSpec.isElite ? Math.round(ai.maxHp * 0.48) : 42;
+    if (ai.hp <= healHpThreshold && ai.ammo.heal > 0 && aiSpec.healChance > 0 && rng() < aiSpec.healChance) {
       return {
         moves: [],
         facing: ai.facing,
@@ -1448,8 +1515,13 @@
       };
     }
 
-    // 2. Select target (prefer enemies already partially zeroed-in or closer/human)
-    const enemies = match.players.filter((p) => p.alive && p.id !== ai.id);
+    // 2. Select target:
+    // In 1:2 (Chapter 2) & 1:3 (Chapter 3) AI Co-op mode, ALL AIs exclusively attack the human player!
+    let enemies = match.players.filter((p) => p.alive && p.id !== ai.id);
+    if (match.aiCoopTeam) {
+      const humanEnemies = enemies.filter((p) => !p.isAi);
+      if (humanEnemies.length > 0) enemies = humanEnemies;
+    }
     if (enemies.length === 0) return null;
 
     let target = enemies[0];
@@ -1467,14 +1539,14 @@
       }
     }
 
-    // 3. Optional slight movement (avoid cliff edge or reposition slightly)
+    // 3. Optional tactical movement (avoid cliff edge, escape deep craters, or reposition)
     const moves = [];
-    const moveProb = 0.25 + (aiSpec.level / MAX_AI_LEVEL) * 0.3;
+    const moveProb = aiSpec.isElite ? 0.52 + (aiSpec.level - 15) * 0.015 : 0.25 + (aiSpec.level / MAX_AI_LEVEL) * 0.25;
     if (ai.fuel >= 25 && (ai.y > WATER_LEVEL - 48 || rng() < moveProb)) {
       const wantDir =
         ai.x < 140 ? 1 : ai.x > WORLD_WIDTH - 140 ? -1 : target.x > ai.x ? 1 : -1;
       const moveDir = rng() < 0.72 ? wantDir : -wantDir;
-      const moveSteps = 3 + Math.floor(rng() * 7);
+      const moveSteps = (aiSpec.isElite ? 4 : 3) + Math.floor(rng() * (aiSpec.isElite ? 8 : 6));
       for (let m = 0; m < moveSteps; m++) {
         if (moveTank(match, aiIdx, moveDir, 4.5)) {
           moves.push({ x: +ai.x.toFixed(1), y: +ai.y.toFixed(1), facing: ai.facing, fuel: ai.fuel });
@@ -1491,7 +1563,7 @@
       ai.aiMemory[target.id] = {
         shots: 0,
         lastTargetX: target.x,
-        preferredAngle: 42 + Math.round(rng() * 20),
+        preferredAngle: 44 + Math.round(rng() * 18),
         blockedCount: 0,
         lastRangeErr: 0
       };
@@ -1499,55 +1571,18 @@
     const mem = ai.aiMemory[target.id];
     const targetMovedDist = Math.abs(target.x - mem.lastTargetX);
     if (targetMovedDist > 65 && mem.shots > 0) {
-      // Target moved! High-level AI retains lock better when target moves
-      const degrade = aiSpec.level >= 24 ? 1 : targetMovedDist > 140 ? 2 : 1;
+      // High-level AI (Lv.15+) retains target lock much better when user relocates
+      const degrade = aiSpec.level >= 24 ? 0 : aiSpec.isElite ? 1 : targetMovedDist > 140 ? 2 : 1;
       mem.shots = Math.max(1, mem.shots - degrade);
     }
 
-    // 5. Determine optimal feasible angle (42~55 deg for long range, higher if obstacle blocks)
-    const dx = Math.abs(target.x - ai.x);
-    let baseAngle = dx > 1650 ? 45 : mem.preferredAngle;
-    baseAngle = clamp(baseAngle, tankSpec.minAngle + 5, Math.min(68, tankSpec.maxAngle - 4));
-
-    // 6. Compute baseline power & apply Level 1~30 Zeroing-In error scaling!
-    const shots = mem.shots;
-    let chosenAngle;
-    let chosenPower;
-    let aiStageNote;
-
-    if (shots === 0) {
-      const angleNoise = (rng() * 2 - 1) * aiSpec.initAngleScatter;
-      chosenAngle = clamp(Math.round(baseAngle + angleNoise), 32, 64);
-
-      let roughPower;
-      if (aiSpec.level >= 22) {
-        // High-level AI (Lv.22~30) already factors in terrain and wind on initial shot
-        const solvedInit = solveBallisticPower(match, ai, target, chosenAngle, aiSpec.windFactor);
-        roughPower = solvedInit.power;
-      } else {
-        // Lower/mid-level AI uses textbook parabolic formula without full wind compensation on first shot
-        const dy = ai.y - target.y;
-        const rad = (chosenAngle * Math.PI) / 180;
-        const sin2 = Math.max(0.35, Math.sin(2 * rad));
-        const effectiveRange = Math.max(120, dx + dy * 0.85);
-        const v0 = Math.sqrt((effectiveRange * GRAVITY) / sin2);
-        roughPower = v0 / POWER_VELOCITY_SCALE;
-      }
-
-      const randSign = rng() < 0.5 ? -1 : 1;
-      const scatterSpan = Math.max(0.5, aiSpec.initPowerScatterMax - aiSpec.initPowerScatterMin);
-      const powerNoise = randSign * (aiSpec.initPowerScatterMin + rng() * scatterSpan);
-
-      chosenPower = clamp(Math.round((roughPower + powerNoise) * 10) / 10, 12, 99);
-      aiStageNote =
-        aiSpec.level >= 25
-          ? `📡 [Lv.${aiSpec.level} ${aiSpec.tierName}] 정밀 레이더 초탄 조준 (${Math.round(dx)}m)`
-          : `📡 [Lv.${aiSpec.level} ${aiSpec.tierName}] 거리 ${Math.round(dx)}m 초기 탐색 사격`;
-    } else {
-      // Find clean trajectory angle that clears any ridge/crater lip with margin
-      let bestCand = solveBallisticPower(match, ai, target, baseAngle, aiSpec.windFactor);
-      let bestAng = baseAngle;
-      const candidates = [baseAngle, 48, 56, 64, 72, 78, 40];
+    // Helper: find best unobstructed angle & power using ballistic terrain solver
+    const findOptimalBallisticAngle = (preferAngle) => {
+      const candidates = aiSpec.isElite
+        ? [preferAngle, 44, 50, 56, 62, 68, 74, 80, 38]
+        : [preferAngle, 48, 56, 64, 72, 78, 40];
+      let bestAng = preferAngle;
+      let bestCand = solveBallisticPower(match, ai, target, preferAngle, aiSpec.windFactor);
       let bestComposite = Infinity;
       for (const ca of candidates) {
         if (ca < tankSpec.minAngle || ca > tankSpec.maxAngle) continue;
@@ -1561,7 +1596,7 @@
           match.terrain,
           target
         );
-        const ridgePenalty = Math.abs(checkLow.x - target.x) > 110 ? 65 : 0;
+        const ridgePenalty = Math.abs(checkLow.x - target.x) > 105 ? 75 : 0;
         const composite = cand.err + ridgePenalty;
         if (composite < bestComposite) {
           bestComposite = composite;
@@ -1569,10 +1604,57 @@
           bestAng = ca;
         }
       }
+      return { bestAng, bestCand };
+    };
+
+    // 5. Determine optimal feasible angle
+    const dx = Math.abs(target.x - ai.x);
+    let baseAngle = dx > 1650 ? 45 : mem.preferredAngle;
+    baseAngle = clamp(baseAngle, tankSpec.minAngle + 5, Math.min(68, tankSpec.maxAngle - 4));
+
+    // 6. Compute baseline power & apply Level 1~30 Zeroing-In error scaling (Major spike at Lv.15+!)
+    const shots = mem.shots;
+    let chosenAngle;
+    let chosenPower;
+    let aiStageNote;
+
+    if (shots === 0) {
+      let roughPower;
+      if (aiSpec.isElite) {
+        // Elite & Supreme AI (Lv.15~30) computes full terrain + wind ballistic solution even on Shot 1!
+        const opt = findOptimalBallisticAngle(baseAngle);
+        const angleNoise = (rng() * 2 - 1) * aiSpec.initAngleScatter;
+        chosenAngle = clamp(Math.round(opt.bestAng + angleNoise), tankSpec.minAngle, tankSpec.maxAngle);
+        const solvedInit = solveBallisticPower(match, ai, target, chosenAngle, aiSpec.windFactor);
+        roughPower = solvedInit.power;
+      } else {
+        // Lv.1~14 uses simpler parabolic estimate with wider scatter
+        const angleNoise = (rng() * 2 - 1) * aiSpec.initAngleScatter;
+        chosenAngle = clamp(Math.round(baseAngle + angleNoise), 32, 64);
+        const dy = ai.y - target.y;
+        const rad = (chosenAngle * Math.PI) / 180;
+        const sin2 = Math.max(0.35, Math.sin(2 * rad));
+        const effectiveRange = Math.max(120, dx + dy * 0.85);
+        const v0 = Math.sqrt((effectiveRange * GRAVITY) / sin2);
+        roughPower = v0 / POWER_VELOCITY_SCALE;
+      }
+
+      const randSign = rng() < 0.5 ? -1 : 1;
+      const scatterSpan = Math.max(0.2, aiSpec.initPowerScatterMax - aiSpec.initPowerScatterMin);
+      const powerNoise = randSign * (aiSpec.initPowerScatterMin + rng() * scatterSpan);
+
+      chosenPower = clamp(Math.round((roughPower + powerNoise) * 10) / 10, 12, 100);
+      aiStageNote =
+        aiSpec.isElite
+          ? `📡 [Lv.${aiSpec.level} ${aiSpec.tierName}] 정밀 레이더 초탄 조준 (${Math.round(dx)}m)`
+          : `📡 [Lv.${aiSpec.level} ${aiSpec.tierName}] 거리 ${Math.round(dx)}m 초기 탐색 사격`;
+    } else {
+      const opt = findOptimalBallisticAngle(baseAngle);
+      const bestAng = opt.bestAng;
 
       // Level-scaled error decay with each consecutive shot
       const decay = Math.pow(aiSpec.zeroingDecayBase, shots);
-      const maxAngErr = Math.max(aiSpec.level >= 28 ? 0 : 0.8, aiSpec.baseZeroAngErr * decay);
+      const maxAngErr = Math.max(aiSpec.level >= 27 ? 0 : aiSpec.isElite ? 0.35 : 0.9, aiSpec.baseZeroAngErr * decay);
       const maxPowErr = Math.max(aiSpec.minPowerNoiseFloor, aiSpec.baseZeroPowErr * decay);
 
       const angErr = (rng() * 2 - 1) * maxAngErr;
@@ -1594,7 +1676,8 @@
     // Choose special weapon based on AI level and zeroing confidence
     let weapon = 'normal';
     const canUseSpecial =
-      aiSpec.specialWeaponChance > 0 && (shots >= 2 || (aiSpec.level >= 22 && shots >= 1));
+      aiSpec.specialWeaponChance > 0 &&
+      (shots >= 2 || (aiSpec.isElite && shots >= 1) || (aiSpec.level >= 28 && shots >= 0));
     if (canUseSpecial) {
       if (ai.ammo.power > 0 && rng() < aiSpec.specialWeaponChance) {
         weapon = 'power';
@@ -1607,10 +1690,11 @@
     let aiScatterStepIndex = null;
     const aiScatterLeft =
       typeof ai.scatterUsesLeft === 'number' ? ai.scatterUsesLeft : MAX_SCATTER_USES;
+    const scatterProb = typeof aiSpec.scatterChance === 'number' ? aiSpec.scatterChance : 0.36;
     if (
       aiScatterLeft > 0 &&
       (weapon === 'normal' || weapon === 'double' || weapon === 'power') &&
-      rng() < 0.36
+      rng() < scatterProb
     ) {
       const previewTrace = traceProjectile(match, ai, chosenAngle, chosenPower, match.wind);
       if (previewTrace && previewTrace.points && previewTrace.points.length >= 10) {
@@ -1716,6 +1800,8 @@
       mapType: match.mapType,
       spawnDistanceTier: match.spawnDistanceTier || 'far',
       aiLevel: match.aiLevel || 1,
+      aiCoopTeam: Boolean(match.aiCoopTeam),
+      chapter: match.chapter || 1,
       terrain: Array.from(match.terrain, (v) => Math.round(v * 10) / 10),
       wind: match.wind,
       windRoundsLeft:
