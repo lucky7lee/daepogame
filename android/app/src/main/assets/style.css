@@ -324,12 +324,18 @@ input {
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 18px 16px 28px;
+  padding: 14px 16px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
+  justify-content: flex-start;
+  gap: 15px;
+}
+.menu-scroll > :first-child {
+  margin-top: auto;
+}
+.menu-scroll > :last-child {
+  margin-bottom: auto;
 }
 
 .hero-banner {
@@ -2525,47 +2531,96 @@ input {
     font-size: 0.74rem;
   }
 
+  .menu-scroll {
+    padding: 8px 12px 12px;
+    gap: 10px;
+  }
+
+  .hero-banner {
+    gap: 4px;
+  }
+
   .hero-icon-wrap {
-    width: 72px;
-    height: 72px;
-    flex: 0 0 72px;
+    width: 62px;
+    height: 62px;
+    flex: 0 0 62px;
+    border-radius: 17px;
+    padding: 3px;
     margin: 0 auto;
   }
 
   .hero-logo {
     width: 100%;
     height: 100%;
+    border-radius: 14px;
   }
 
   .hero-title {
-    font-size: 1.45rem;
+    font-size: 1.32rem;
+    line-height: 1.15;
+  }
+
+  .hero-en-badge {
+    font-size: 0.68rem;
+    padding: 1px 9px;
+  }
+
+  .hero-desc {
+    font-size: 0.76rem;
+    line-height: 1.28;
+    max-width: 340px;
+  }
+
+  .mode-cards {
+    gap: 8px;
   }
 
   .mode-card {
-    min-height: 78px;
+    min-height: 68px;
     height: 100%;
-    padding: 13px 12px;
-    gap: 10px;
+    padding: 10px 11px;
+    gap: 9px;
+    border-radius: 15px;
   }
 
   .mode-emoji {
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
-    font-size: 1.4rem;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    font-size: 1.3rem;
+    border-radius: 12px;
+  }
+
+  .mode-title-row {
+    flex-wrap: nowrap;
+    gap: 5px;
   }
 
   .mode-title {
-    font-size: 0.98rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .menu-campaign-pill {
+    font-size: 0.58rem;
+    padding: 1px 6px;
+    flex: 0 0 auto;
   }
 
   .mode-detail {
-    font-size: 0.72rem;
+    font-size: 0.69rem;
+    line-height: 1.25;
   }
 
   .mode-arrow {
-    padding: 6px 9px;
-    font-size: 0.72rem;
+    padding: 5px 8px;
+    font-size: 0.69rem;
+  }
+
+  .menu-footer-links {
+    margin-top: -2px;
   }
 
   .count-grid.three-cols {
@@ -4685,5 +4740,64 @@ input {
   }
   .sp-stage-cell {
     min-height: 38px;
+  }
+  .menu-scroll {
+    padding: 6px 10px 10px;
+    gap: 8px;
+  }
+  .hero-icon-wrap {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+  }
+  .hero-title {
+    font-size: 1.22rem;
+  }
+  .hero-desc {
+    font-size: 0.72rem;
+  }
+  .mode-card {
+    min-height: 62px;
+    padding: 8px 9px;
+    gap: 8px;
+  }
+  .mode-emoji {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    font-size: 1.18rem;
+  }
+  .mode-title {
+    font-size: 0.84rem;
+  }
+  .mode-detail {
+    font-size: 0.65rem;
+  }
+}
+
+/* Short-height smartphone screens (e.g. with bottom AdMob banner + nav bar) */
+@media (max-height: 760px) and (max-width: 680px) {
+  .menu-scroll {
+    padding: 6px 11px 8px;
+    gap: 8px;
+  }
+  .hero-icon-wrap {
+    width: 54px;
+    height: 54px;
+    flex: 0 0 54px;
+  }
+  .hero-title {
+    font-size: 1.24rem;
+  }
+  .hero-desc {
+    font-size: 0.73rem;
+    line-height: 1.22;
+  }
+  .mode-cards {
+    gap: 7px;
+  }
+  .mode-card {
+    min-height: 62px;
+    padding: 8px 10px;
   }
 }

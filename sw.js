@@ -1,14 +1,14 @@
 // Service Worker cleanup helper for TANK CLASH (탱크 클래시)
-const CACHE_NAME = 'tank-clash-v26';
+const CACHE_NAME = 'tank-clash-v27';
 const ASSETS = [
   './',
   './index.html',
   './privacy.html',
-  './style.css?v=26',
-  './engine.js?v=26',
-  './i18n.js?v=26',
-  './ranks.js?v=26',
-  './game.js?v=26',
+  './style.css?v=27',
+  './engine.js?v=27',
+  './i18n.js?v=27',
+  './ranks.js?v=27',
+  './game.js?v=27',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

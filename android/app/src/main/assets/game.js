@@ -4333,20 +4333,21 @@
       ctx.fillRect(11.2, -5.8, 1.2, 11.6);
       ctx.fillRect(20.2, -5.8, 1.2, 11.6);
     } else {
-      // Classic Cannon: Sleek 3D metallic cylindrical barrel + beveled muzzle brake
+      // Classic Cannon: Bold 3D metallic cylindrical barrel + heavy muzzle brake (matched to other 3 tanks!)
+      const cannonLen = len + 2.5;
       ctx.fillStyle = steelGrad;
       ctx.beginPath();
-      ctx.roundRect(0, -4.6, len, 9.2, 3);
+      ctx.roundRect(0, -5.2, cannonLen, 10.4, 3.2);
       ctx.fill();
       ctx.stroke();
 
       // Specular highlight along top of barrel
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.fillRect(3, -3.2, len - 9, 1.4);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.fillRect(3, -3.6, cannonLen - 9.5, 1.6);
 
       ctx.fillStyle = muzzleGrad;
       ctx.beginPath();
-      ctx.roundRect(len - 6, -6.4, 7.5, 12.8, 2.2);
+      ctx.roundRect(cannonLen - 6.5, -7.2, 8.2, 14.4, 2.4);
       ctx.fill();
       ctx.stroke();
     }
@@ -4585,68 +4586,68 @@
 
       ctx.restore();
     } else {
-      // === CLASSIC CANNON (Refined Balanced Main Battle Tank) ===
-      // Treads
+      // === CLASSIC CANNON (Refined Balanced Main Battle Tank — visually sized to match Duke/Crater/Speed!) ===
+      // Wide sturdy treads
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.roundRect(-20.5, -9.8, 41, 9.8, 5);
+      ctx.roundRect(-23, -10.8, 46, 10.8, 5.2);
       ctx.fill();
       ctx.stroke();
 
       // 5 metallic road wheels
-      for (let wx = -13; wx <= 13; wx += 6.5) {
+      for (let wx = -15; wx <= 15; wx += 7.5) {
         ctx.fillStyle = '#64748b';
         ctx.beginPath();
-        ctx.arc(wx, -4.7, 2.7, 0, Math.PI * 2);
+        ctx.arc(wx, -5.2, 3.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
-        ctx.arc(wx, -4.7, 1.1, 0, Math.PI * 2);
+        ctx.arc(wx, -5.2, 1.25, 0, Math.PI * 2);
         ctx.fill();
       }
 
       // Metallic rounded armored hull + specular highlight + warm LED headlight
       ctx.fillStyle = hullGrad;
       ctx.beginPath();
-      ctx.roundRect(-18.5, -17.4, 37, 9.8, 5);
+      ctx.roundRect(-21, -19.2, 42, 11.0, 5.2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
       ctx.beginPath();
-      ctx.roundRect(-14, -15.8, 25, 2.2, 1);
+      ctx.roundRect(-16, -17.4, 28, 2.4, 1.1);
       ctx.fill();
 
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(14.2, -12.6, 2.4, 0, Math.PI * 2);
+      ctx.arc(16.2, -13.8, 2.6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Hemispherical metallic dome turret + commander hatch + whip antenna
+      // Bold hemispherical metallic dome turret + commander hatch + whip antenna
       ctx.fillStyle = turretGrad;
       ctx.beginPath();
-      ctx.arc(0, -16.4, 12, Math.PI, 0);
+      ctx.arc(0, -17.8, 13.6, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
       // Whip antenna on rear turret
       ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(-8, -23);
-      ctx.lineTo(-12, -33);
+      ctx.moveTo(-9, -25.2);
+      ctx.lineTo(-13.5, -36);
       ctx.stroke();
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.arc(-12, -33, 1.5, 0, Math.PI * 2);
+      ctx.arc(-13.5, -36, 1.7, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = '#090d16';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.85;
       ctx.fillStyle = colorDark || color;
       ctx.beginPath();
-      ctx.roundRect(-5.2, -30, 8.6, 3.2, 1.5);
+      ctx.roundRect(-6, -33.2, 10, 3.6, 1.6);
       ctx.fill();
       ctx.stroke();
     }
@@ -4656,7 +4657,7 @@
     if (tankType === 'duke') return 23;
     if (tankType === 'multi') return 22;
     if (tankType === 'laser') return 19;
-    return 18;
+    return 20;
   }
 
   function renderTankCardPreviews() {
@@ -4679,17 +4680,18 @@
       c.scale(2, 2);
       const pal = colors[tType] || colors.cannon;
       const pivY = getTankLocalPivotY(tType);
+      const s = tType === 'cannon' ? 0.85 : tType === 'laser' ? 0.83 : 0.82;
 
       c.save();
-      c.translate(33, 39 - pivY * 0.82);
+      c.translate(33, 40 - pivY * s);
       c.rotate((-28 * Math.PI) / 180);
-      c.scale(0.82, 0.82);
+      c.scale(s, s);
       drawTankBarrelByType(c, tType, pal.main, pal.light, 0);
       c.restore();
 
       c.save();
-      c.translate(33, 39);
-      c.scale(0.82, 0.82);
+      c.translate(33, 40);
+      c.scale(s, s);
       drawTankBodyByType(c, tType, pal.main, pal.dark, pal.light, 0);
       c.restore();
       return cvs;
