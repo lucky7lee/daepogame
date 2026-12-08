@@ -13,7 +13,7 @@
   <link rel="Shortcut Icon" href="favicon.ico" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <title>탱크 클래시 (Tank Clash) - 1~4인 턴제 대포 게임</title>
-  <link rel="stylesheet" href="style.css?v=25" />
+  <link rel="stylesheet" href="style.css?v=26" />
 </head>
 <body>
   <div class="app-shell">
@@ -69,18 +69,17 @@
               <span id="rank-badge-lv" class="rank-badge-lv">Lv.1</span>
             </button>
 
-            <div class="nick-input-wrap">
-              <div class="nick-meta-row">
-                <label class="id-tag" for="input-nickname" data-i18n="nick_tag">👤 닉네임</label>
-                <span id="rank-title-pill" class="rank-title-pill ch-1">CH.1 · 이병</span>
-              </div>
-              <input id="input-nickname" type="text" maxlength="10" data-i18n-placeholder="nick_placeholder" placeholder="닉네임 입력 (예: 명사수)" autocomplete="off" />
-            </div>
+            <label class="nick-label-col" for="input-nickname">
+              <span class="id-tag" data-i18n="nick_tag">👤 닉네임</span>
+              <span id="rank-title-pill" class="rank-title-pill ch-1">CH.1 · 이병</span>
+            </label>
 
-            <div class="stage-select-wrap">
-              <label class="stage-select-lbl" for="select-campaign-stage" data-i18n="stage_select_lbl">도전 단계</label>
-              <select id="select-campaign-stage" class="stage-select" aria-label="Campaign stage selector"></select>
-            </div>
+            <input id="input-nickname" class="profile-nick-input" type="text" maxlength="10" data-i18n-placeholder="nick_placeholder" placeholder="닉네임 입력" autocomplete="off" />
+
+            <button id="btn-open-stage-picker" class="stage-picker-trigger ch-1" type="button">
+              <span class="sp-trig-lbl" data-i18n="stage_select_lbl">도전 단계</span>
+              <span id="stage-picker-trigger-val" class="sp-trig-val">CH.1 · Lv.1 ▾</span>
+            </button>
           </div>
           <p id="id-warning-msg" class="id-warn hidden" data-i18n="nick_warn">⚠️ 게임을 시작하기 전에 닉네임을 입력해 주세요!</p>
         </div>
@@ -175,7 +174,10 @@
                 <span id="setup-camp-sub">최고 도달: 챕터 1 · 1단계</span>
               </div>
             </div>
-            <select id="select-setup-stage" class="stage-select setup-stage-select" aria-label="Setup stage selector"></select>
+            <button id="btn-setup-stage-picker" class="stage-picker-trigger setup-sp-btn ch-1" type="button">
+              <span class="sp-trig-lbl" data-i18n="stage_change_btn">단계 변경</span>
+              <span id="setup-stage-picker-val" class="sp-trig-val">CH.1 · Lv.1 ▾</span>
+            </button>
           </div>
 
           <!-- Local Pass & Play Count Selector -->
@@ -906,6 +908,51 @@
   </div>
 
   <!-- ==========================================
+       2-STEP CHAPTER & STAGE PICKER MODAL
+       ========================================== -->
+  <div id="stage-picker-modal" class="modal-backdrop stage-picker-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card stage-picker-card">
+      <div class="sp-header">
+        <div class="sp-header-left">
+          <span class="sp-title" data-i18n="sp_modal_title">🎯 도전 챕터 & 단계 선택</span>
+          <span id="sp-best-label" class="sp-best-sub">최고 도달: CH.1 · Lv.1</span>
+        </div>
+        <button id="btn-sp-close" class="sp-close-btn" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="sp-step-label" data-i18n="sp_step1_lbl">1. 챕터(채널) 선택</div>
+      <div id="sp-chapter-tabs" class="sp-chapter-tabs" role="tablist">
+        <button class="sp-ch-tab active ch-1" data-sp-ch="1" type="button">
+          <strong data-i18n="sp_ch1_tab">챕터 1</strong>
+          <small data-i18n="sp_ch1_mode">AI 1명 (1:1)</small>
+        </button>
+        <button class="sp-ch-tab ch-2" data-sp-ch="2" type="button">
+          <strong data-i18n="sp_ch2_tab">챕터 2</strong>
+          <small data-i18n="sp_ch2_mode">AI 2명 (1:2)</small>
+        </button>
+        <button class="sp-ch-tab ch-3" data-sp-ch="3" type="button">
+          <strong data-i18n="sp_ch3_tab">챕터 3</strong>
+          <small data-i18n="sp_ch3_mode">AI 3명 (1:3)</small>
+        </button>
+      </div>
+
+      <div id="sp-preview-strip" class="sp-preview-strip ch-1">
+        <span id="sp-preview-svg" class="sp-preview-svg"></span>
+        <div class="sp-preview-info">
+          <strong id="sp-preview-title">챕터 1 · 1단계 (이병)</strong>
+          <span id="sp-preview-sub">1~30단계 중 도전할 단계를 선택하세요</span>
+        </div>
+      </div>
+
+      <div class="sp-step-row">
+        <span class="sp-step-label" data-i18n="sp_step2_lbl">2. 단계 선택 (1~30단계)</span>
+        <span class="sp-grid-legend" data-i18n="sp_legend_elite">🔥 Lv.15+ 정예 AI</span>
+      </div>
+      <div id="sp-stage-grid" class="sp-stage-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==========================================
        ADMOB TEST AD OVERLAY (Web Preview & Offline Fallback)
        ========================================== -->
   <div id="test-ad-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -926,9 +973,9 @@
     </div>
   </div>
 
-  <script src="engine.js?v=25"></script>
-  <script src="i18n.js?v=25"></script>
-  <script src="ranks.js?v=25"></script>
-  <script src="game.js?v=25"></script>
+  <script src="engine.js?v=26"></script>
+  <script src="i18n.js?v=26"></script>
+  <script src="ranks.js?v=26"></script>
+  <script src="game.js?v=26"></script>
 </body>
 </html>

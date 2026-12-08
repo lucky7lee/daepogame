@@ -831,33 +831,108 @@
     };
   }
 
-  function populateStageDropdown(selectEl) {
-    if (!selectEl) return;
-    const curVal = `${app.selectedChapter}-${app.selectedStage}`;
-    selectEl.innerHTML = '';
+  let stagePickerViewChapter = 1;
 
-    for (let ch = 1; ch <= 3; ch++) {
-      const grp = document.createElement('optgroup');
-      const unlockedCh = isChapterUnlocked(ch);
-      grp.label = unlockedCh
-        ? t(`stage_opt_ch${ch}`)
-        : `🔒 ${t(`stage_opt_ch${ch}`)}`;
+  function openStagePickerModal() {
+    const modal = document.getElementById('stage-picker-modal');
+    if (!modal) return;
+    stagePickerViewChapter = isChapterUnlocked(app.selectedChapter) ? app.selectedChapter : 1;
+    renderStagePickerModal();
+    modal.classList.remove('hidden');
+  }
 
-      for (let st = 1; st <= 30; st++) {
-        const opt = document.createElement('option');
-        const unlocked = isStageUnlocked(ch, st);
-        const rankName = Ranks ? Ranks.getRankTitle(st, app.lang) : `Lv.${st}`;
-        opt.value = `${ch}-${st}`;
-        opt.disabled = !unlocked;
-        opt.textContent = unlocked
-          ? t('stage_opt_item', { ch, lv: st, rank: rankName })
-          : `🔒 ${t('stage_opt_item', { ch, lv: st, rank: rankName })}`;
-        if (opt.value === curVal) opt.selected = true;
-        grp.appendChild(opt);
-      }
-      selectEl.appendChild(grp);
+  function closeStagePickerModal() {
+    const modal = document.getElementById('stage-picker-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function renderStagePickerModal() {
+    const viewCh = isChapterUnlocked(stagePickerViewChapter) ? stagePickerViewChapter : 1;
+    stagePickerViewChapter = viewCh;
+
+    const bestLabel = document.getElementById('sp-best-label');
+    if (bestLabel) {
+      const maxRank = Ranks ? Ranks.getRankTitle(app.campaign.maxStage, app.lang) : `Lv.${app.campaign.maxStage}`;
+      bestLabel.textContent = app.campaign.ch3Cleared
+        ? t('setup_camp_sub_allclear')
+        : t('sp_best_fmt', { maxCh: app.campaign.maxChapter, maxLv: app.campaign.maxStage, maxRank });
     }
-    selectEl.value = curVal;
+
+    // 1. Update 3 Chapter Tabs
+    document.querySelectorAll('#sp-chapter-tabs .sp-ch-tab').forEach((tab) => {
+      const tabCh = Number(tab.getAttribute('data-sp-ch') || 1);
+      const unlocked = isChapterUnlocked(tabCh);
+      tab.classList.toggle('active', tabCh === viewCh);
+      tab.classList.toggle('locked', !unlocked);
+      const titleEl = tab.querySelector('strong');
+      if (titleEl) {
+        const baseLbl = t(`sp_ch${tabCh}_tab`);
+        titleEl.textContent = unlocked ? baseLbl : `🔒 ${baseLbl}`;
+      }
+    });
+
+    // 2. Preview Strip for viewed chapter
+    const previewStrip = document.getElementById('sp-preview-strip');
+    const previewSvg = document.getElementById('sp-preview-svg');
+    const previewTitle = document.getElementById('sp-preview-title');
+    const previewSub = document.getElementById('sp-preview-sub');
+    const highestInView = Math.max(1, getHighestStageInChapter(viewCh));
+    const previewLv = viewCh === app.selectedChapter ? app.selectedStage : highestInView;
+    const previewRank = Ranks ? Ranks.getRankTitle(previewLv, app.lang) : `Lv.${previewLv}`;
+
+    if (previewStrip) previewStrip.className = `sp-preview-strip ch-${viewCh}`;
+    if (previewSvg) previewSvg.innerHTML = Ranks ? Ranks.renderRankBadgeSvg(viewCh, previewLv) : '🎖️';
+    if (previewTitle) {
+      previewTitle.textContent = t('setup_camp_title_fmt', { ch: viewCh, lv: previewLv, rank: previewRank });
+    }
+    if (previewSub) {
+      previewSub.textContent = t('sp_ch_progress_fmt', { ch: viewCh, hi: highestInView });
+    }
+
+    // 3. Render 5x6 Grid (Stages 1..30 at a single glance!)
+    const grid = document.getElementById('sp-stage-grid');
+    if (!grid) return;
+    grid.className = `sp-stage-grid ch-${viewCh}`;
+    grid.innerHTML = '';
+
+    const maxLin = getMaxLinearStage();
+    for (let lv = 1; lv <= 30; lv++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const unlocked = isStageUnlocked(viewCh, lv);
+      const isSelected = viewCh === app.selectedChapter && lv === app.selectedStage;
+      const isCleared = unlocked && (toLinearStage(viewCh, lv) < maxLin || app.campaign.ch3Cleared);
+      const rankName = Ranks ? Ranks.getRankTitle(lv, app.lang) : `Lv.${lv}`;
+
+      let cls = 'sp-stage-cell';
+      if (!unlocked) cls += ' locked';
+      if (isSelected) cls += ' selected';
+      if (isCleared) cls += ' cleared';
+      if (lv >= 15 && lv < 30) cls += ' elite';
+      if (lv === 30) cls += ' boss';
+      btn.className = cls;
+      btn.disabled = !unlocked;
+
+      const numPrefix = !unlocked ? '🔒' : lv === 30 ? '👑' : lv >= 15 ? '🔥' : '';
+      btn.innerHTML = `
+        <span class="sp-cell-num">${numPrefix ? `<i class="sp-cell-ico">${numPrefix}</i>` : ''}${lv}</span>
+        <span class="sp-cell-rank">${escapeHtml(rankName)}</span>
+      `;
+
+      if (unlocked) {
+        btn.addEventListener('click', () => {
+          setSelectedCampaignStage(viewCh, lv);
+          if (app.aiCount === 0) {
+            app.aiCount = viewCh;
+            syncCampaignUI();
+          }
+          playUiClick(620);
+          closeStagePickerModal();
+          showGlobalToast(t('sp_selected_toast', { ch: viewCh, lv, rank: rankName }), 2200);
+        });
+      }
+      grid.appendChild(btn);
+    }
   }
 
   function syncCampaignUI() {
@@ -898,9 +973,22 @@
         : `CH.${ch} · Lv.${st}`;
     }
 
-    // 2. Stage Selectors (Home Menu & Single Setup)
-    populateStageDropdown(document.getElementById('select-campaign-stage'));
-    populateStageDropdown(document.getElementById('select-setup-stage'));
+    // 2. Stage Picker Trigger Buttons (Home Menu & Single Setup)
+    const homeTrigBtn = document.getElementById('btn-open-stage-picker');
+    const homeTrigVal = document.getElementById('stage-picker-trigger-val');
+    const setupTrigBtn = document.getElementById('btn-setup-stage-picker');
+    const setupTrigVal = document.getElementById('setup-stage-picker-val');
+    const trigLabel = `CH.${ch} · Lv.${st} ▾`;
+
+    if (homeTrigBtn) homeTrigBtn.className = `stage-picker-trigger ch-${ch}`;
+    if (homeTrigVal) homeTrigVal.textContent = trigLabel;
+    if (setupTrigBtn) setupTrigBtn.className = `stage-picker-trigger setup-sp-btn ch-${ch}`;
+    if (setupTrigVal) setupTrigVal.textContent = trigLabel;
+
+    const spModal = document.getElementById('stage-picker-modal');
+    if (spModal && !spModal.classList.contains('hidden')) {
+      renderStagePickerModal();
+    }
 
     // 3. Single Setup Chapter Cards (Lock/Unlock states)
     const ch2Unlocked = isChapterUnlocked(2);
@@ -6698,26 +6786,54 @@
       });
     }
 
-    // Campaign Stage Selectors (Home Menu & Single Setup, synced 2-way)
-    const onStageDropdownChange = (e) => {
-      const val = String(e.target.value || '1-1');
-      const parts = val.split('-');
-      const ch = Number(parts[0]) || 1;
-      const st = Number(parts[1]) || 1;
-      if (!setSelectedCampaignStage(ch, st)) {
-        syncCampaignUI();
-        return;
-      }
-      if (app.aiCount === 0) {
-        app.aiCount = ch;
-        syncCampaignUI();
-      }
-      playUiClick(580);
-    };
-    const homeStageSel = document.getElementById('select-campaign-stage');
-    const setupStageSel = document.getElementById('select-setup-stage');
-    if (homeStageSel) homeStageSel.addEventListener('change', onStageDropdownChange);
-    if (setupStageSel) setupStageSel.addEventListener('change', onStageDropdownChange);
+    // 2-Step Chapter & Stage Picker Modal Triggers & Tabs
+    const btnHomePicker = document.getElementById('btn-open-stage-picker');
+    const btnSetupPicker = document.getElementById('btn-setup-stage-picker');
+    const btnSpClose = document.getElementById('btn-sp-close');
+    const spBackdrop = document.getElementById('stage-picker-modal');
+
+    if (btnHomePicker) {
+      btnHomePicker.addEventListener('click', () => {
+        playUiClick(560);
+        openStagePickerModal();
+      });
+    }
+    if (btnSetupPicker) {
+      btnSetupPicker.addEventListener('click', () => {
+        playUiClick(560);
+        openStagePickerModal();
+      });
+    }
+    if (btnSpClose) {
+      btnSpClose.addEventListener('click', () => {
+        playUiClick(440);
+        closeStagePickerModal();
+      });
+    }
+    if (spBackdrop) {
+      spBackdrop.addEventListener('click', (e) => {
+        if (e.target === spBackdrop) {
+          playUiClick(440);
+          closeStagePickerModal();
+        }
+      });
+    }
+    document.querySelectorAll('#sp-chapter-tabs .sp-ch-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const tabCh = Number(tab.getAttribute('data-sp-ch') || 1);
+        if (!isChapterUnlocked(tabCh)) {
+          playUiClick(240);
+          tab.classList.remove('shake-locked');
+          void tab.offsetWidth;
+          tab.classList.add('shake-locked');
+          showGlobalToast(t(tabCh === 2 ? 'toast_ch2_locked' : 'toast_ch3_locked'), 2600);
+          return;
+        }
+        stagePickerViewChapter = tabCh;
+        playUiClick(540);
+        renderStagePickerModal();
+      });
+    });
 
     // Language Selector (한글 / ENG / ESP)
     document.querySelectorAll('#lang-selector .lang-btn').forEach((btn) => {
@@ -7195,6 +7311,11 @@
 
     // Native Android hardware Back button / gesture handler
     window.handleAndroidBack = function () {
+      const spModal = document.getElementById('stage-picker-modal');
+      if (spModal && !spModal.classList.contains('hidden')) {
+        closeStagePickerModal();
+        return true;
+      }
       const celebModal = document.getElementById('celebration-modal');
       if (celebModal && !celebModal.classList.contains('hidden')) {
         const homeBtn = document.getElementById('btn-celebration-home');

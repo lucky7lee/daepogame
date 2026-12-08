@@ -2,7 +2,9 @@ package io.github.lucky7lee.tankclash;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.IntentSender;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -37,6 +39,12 @@ import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.gms.ads.rewarded.RewardedAd;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.play.core.appupdate.AppUpdateInfo;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.UpdateAvailability;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,6 +53,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final String APP_START_URL = "https://appassets.androidplatform.net/assets/index.html";
+    private static final int REQ_CODE_PLAY_UPDATE = 1042;
 
     // =========================================================================
     // Google AdMob Production Ad Unit IDs
@@ -58,6 +67,8 @@ public class MainActivity extends Activity {
     private AdView bannerAdView;
     private InterstitialAd interstitialAd;
     private RewardedAd rewardedAd;
+    private AppUpdateManager appUpdateManager;
+    private boolean updatePromptHandledThisSession = false;
     private boolean isLoadingInterstitial = false;
     private boolean isLoadingRewarded = false;
     private long lastBackPressTime = 0;
@@ -68,16 +79,137 @@ public class MainActivity extends Activity {
             if ("back_exit".equals(key)) return "뒤로 버튼을 한 번 더 누르면 게임을 종료합니다.";
             if ("reward_need_full".equals(key)) return "광고를 끝까지 시청해야 보급품을 받을 수 있습니다.";
             if ("reward_loading".equals(key)) return "광고를 불러오는 중입니다. 잠시 후 다시 시도해 주세요!";
+            if ("update_title".equals(key)) return "새 버전 업데이트 안내";
+            if ("update_body".equals(key)) return "탱크 클래시(Tank Clash)의 새로운 버전이 Google Play에 출시되었습니다. 지금 업데이트 화면으로 이동할까요?";
+            if ("update_go".equals(key)) return "Google Play 업데이트";
+            if ("update_later".equals(key)) return "나중에";
         } else if ("es".equals(appLang)) {
             if ("back_exit".equals(key)) return "Pulsa Atrás otra vez para salir del juego.";
             if ("reward_need_full".equals(key)) return "Mira el anuncio completo para recibir el suministro.";
             if ("reward_loading".equals(key)) return "Cargando anuncio. ¡Inténtalo de nuevo en un momento!";
+            if ("update_title".equals(key)) return "Nueva actualización disponible";
+            if ("update_body".equals(key)) return "Hay una nueva versión de Tank Clash disponible en Google Play. ¿Deseas ir a actualizar ahora?";
+            if ("update_go".equals(key)) return "Actualizar en Play";
+            if ("update_later".equals(key)) return "Más tarde";
         } else {
             if ("back_exit".equals(key)) return "Press Back again to exit the game.";
             if ("reward_need_full".equals(key)) return "Watch the full ad to receive your supply bonus.";
             if ("reward_loading".equals(key)) return "Loading ad. Please try again in a moment!";
+            if ("update_title".equals(key)) return "Update Available";
+            if ("update_body".equals(key)) return "A newer version of Tank Clash is available on Google Play. Would you like to update now?";
+            if ("update_go".equals(key)) return "Update on Google Play";
+            if ("update_later".equals(key)) return "Later";
         }
         return "";
+    }
+
+    private void initDefaultAppLanguage() {
+        try {
+            String lang = Locale.getDefault().getLanguage();
+            if (lang != null) {
+                String lower = lang.toLowerCase(Locale.ROOT);
+                if (lower.startsWith("ko")) appLang = "ko";
+                else if (lower.startsWith("es")) appLang = "es";
+                else appLang = "en";
+            }
+        } catch (Exception ignored) {
+            appLang = "en";
+        }
+    }
+
+    private void openPlayStoreUpdatePage() {
+        final String pkg = getPackageName();
+        try {
+            Intent marketIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg));
+            marketIntent.setPackage("com.android.vending");
+            marketIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(marketIntent);
+        } catch (Exception e1) {
+            try {
+                Intent webIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
+                webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(webIntent);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void showPlayStoreFallbackDialog() {
+        if (isFinishing() || isDestroyed()) return;
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            try {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(getLocalizedMsg("update_title"))
+                        .setMessage(getLocalizedMsg("update_body"))
+                        .setCancelable(true)
+                        .setPositiveButton(getLocalizedMsg("update_go"), (dialog, which) -> openPlayStoreUpdatePage())
+                        .setNegativeButton(getLocalizedMsg("update_later"), (dialog, which) -> dialog.dismiss())
+                        .show();
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    // Permanent Google Play In-App Update check on launch (automatically detects any future Play Store release!)
+    private void checkForPlayStoreUpdate() {
+        try {
+            if (appUpdateManager == null) {
+                appUpdateManager = AppUpdateManagerFactory.create(this);
+            }
+            appUpdateManager.getAppUpdateInfo().addOnSuccessListener(appUpdateInfo -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (appUpdateInfo.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE) {
+                    if (updatePromptHandledThisSession) return;
+                    updatePromptHandledThisSession = true;
+                    if (appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
+                        try {
+                            appUpdateManager.startUpdateFlowForResult(
+                                    appUpdateInfo,
+                                    MainActivity.this,
+                                    AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
+                                    REQ_CODE_PLAY_UPDATE
+                            );
+                        } catch (IntentSender.SendIntentException e) {
+                            showPlayStoreFallbackDialog();
+                        }
+                    } else {
+                        showPlayStoreFallbackDialog();
+                    }
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void resumeInProgressPlayUpdate() {
+        if (appUpdateManager == null) return;
+        try {
+            appUpdateManager.getAppUpdateInfo().addOnSuccessListener(appUpdateInfo -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (appUpdateInfo.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                    try {
+                        appUpdateManager.startUpdateFlowForResult(
+                                appUpdateInfo,
+                                MainActivity.this,
+                                AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(),
+                                REQ_CODE_PLAY_UPDATE
+                        );
+                    } catch (IntentSender.SendIntentException ignored) {
+                    }
+                }
+            });
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_CODE_PLAY_UPDATE && resultCode != RESULT_OK) {
+            // If user backed out of Google Play immediate update screen, offer clean Play Store redirect option
+            showPlayStoreFallbackDialog();
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -88,6 +220,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         super.onCreate(savedInstanceState);
+        initDefaultAppLanguage();
 
         // Keep screen on during artillery battles and match dark navy theme
         try {
@@ -212,6 +345,9 @@ public class MainActivity extends Activity {
 
         // Initialize AdMob SDK and preload Banner, Interstitial, and Rewarded Ads
         initAdMobAds();
+
+        // Check Google Play for newer versions automatically on launch
+        checkForPlayStoreUpdate();
 
         webView.loadUrl(APP_START_URL);
     }
@@ -555,6 +691,7 @@ public class MainActivity extends Activity {
         if (bannerAdView != null) {
             bannerAdView.resume();
         }
+        resumeInProgressPlayUpdate();
     }
 
     @Override

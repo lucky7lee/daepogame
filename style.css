@@ -3874,111 +3874,409 @@ input {
   }
 }
 
-/* Nickname Wrap (Middle) */
-.nick-input-wrap {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.nick-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.nick-meta-row .id-tag {
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #7dd3fc;
-  white-space: nowrap;
-}
-
-.rank-title-pill {
-  font-size: 0.64rem;
-  font-weight: 900;
-  padding: 1px 7px;
-  border-radius: 999px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border: 1px solid rgba(56, 189, 248, 0.38);
-  background: rgba(56, 189, 248, 0.14);
-  color: #bae6fd;
-}
-.rank-title-pill.ch-2 {
-  border-color: rgba(52, 211, 153, 0.55);
-  background: rgba(16, 185, 129, 0.18);
-  color: #6ee7b7;
-}
-.rank-title-pill.ch-3 {
-  border-color: rgba(253, 224, 71, 0.65);
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.26), rgba(236, 72, 153, 0.24));
-  color: #fef08a;
-}
-
-.nick-input-wrap #input-nickname {
-  width: 100%;
-  min-width: 0;
-  padding: 4px 0 2px;
-  font-size: 0.96rem;
-}
-
-/* Stage Selector Wrap (Beside Nickname) */
-.stage-select-wrap {
+/* Nickname Label + Rank Pill Stack (Col 2, matches sketch!) */
+.nick-label-col {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 3px;
-  padding-left: 8px;
-  border-left: 1px solid rgba(148, 163, 184, 0.2);
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
 }
 
-.stage-select-lbl {
-  font-size: 0.64rem;
+.nick-label-col .id-tag {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #7dd3fc;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.rank-title-pill {
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1.2px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  line-height: 1.2;
+}
+.rank-title-pill.ch-2 {
+  border-color: rgba(52, 211, 153, 0.6);
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+.rank-title-pill.ch-3 {
+  border-color: rgba(253, 224, 71, 0.72);
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.28), rgba(236, 72, 153, 0.26));
+  color: #fef08a;
+}
+
+/* Nickname Input Field (Col 3, right beside label stack!) */
+.profile-nick-input {
+  flex: 1 1 auto;
+  min-width: 72px;
+  width: 100%;
+  background: rgba(2, 6, 23, 0.36);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 11px;
+  outline: none;
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 800;
+  padding: 10px 10px;
+  user-select: text;
+  -webkit-user-select: text;
+  transition: border-color 0.16s, background-color 0.16s;
+}
+.profile-nick-input:focus {
+  border-color: rgba(56, 189, 248, 0.72);
+  background: rgba(2, 6, 23, 0.62);
+}
+.profile-nick-input::placeholder {
+  color: #64748b;
+  font-weight: 600;
+}
+
+/* Compact 2-Step Stage Picker Trigger Button (Col 4) */
+.stage-picker-trigger {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(56, 189, 248, 0.48);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.98));
+  color: #f8fafc;
+  cursor: pointer;
+  min-width: 88px;
+  transition: transform 0.12s, border-color 0.18s, box-shadow 0.18s;
+}
+.stage-picker-trigger:hover {
+  border-color: #fbbf24;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+}
+.stage-picker-trigger:active {
+  transform: scale(0.95);
+}
+.stage-picker-trigger.ch-2 {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: linear-gradient(180deg, rgba(6, 78, 59, 0.55), rgba(15, 23, 42, 0.96));
+}
+.stage-picker-trigger.ch-3 {
+  border-color: rgba(253, 224, 71, 0.75);
+  background: linear-gradient(180deg, rgba(127, 29, 29, 0.55), rgba(59, 7, 100, 0.52), rgba(15, 23, 42, 0.96));
+}
+
+.sp-trig-lbl {
+  font-size: 0.62rem;
   font-weight: 800;
   color: #fbbf24;
-  text-align: center;
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
 
-.stage-select {
-  appearance: none;
-  -webkit-appearance: none;
-  background-color: rgba(15, 23, 42, 0.96);
-  background-image: linear-gradient(45deg, transparent 50%, #38bdf8 50%),
-    linear-gradient(135deg, #38bdf8 50%, transparent 50%);
-  background-position: calc(100% - 11px) 50%, calc(100% - 6px) 50%;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  border: 1.5px solid rgba(56, 189, 248, 0.45);
-  border-radius: 10px;
+.sp-trig-val {
+  font-size: 0.75rem;
+  font-weight: 900;
   color: #f8fafc;
+  white-space: nowrap;
+}
+
+.setup-sp-btn {
+  min-width: 96px;
+}
+
+/* ==========================================
+   2-STEP CHAPTER & 5x6 STAGE PICKER MODAL
+   ========================================== */
+.stage-picker-backdrop {
+  z-index: 120;
+  padding: 12px;
+}
+
+.stage-picker-card {
+  width: 100%;
+  max-width: 440px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 16px 14px 16px;
+  gap: 10px;
+  align-items: stretch;
+  text-align: left;
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.82);
+}
+
+.sp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sp-title {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.sp-best-sub {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fbbf24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-close-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.sp-close-btn:active {
+  transform: scale(0.92);
+}
+
+.sp-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sp-step-label {
   font-size: 0.72rem;
   font-weight: 800;
-  padding: 6px 22px 6px 8px;
-  max-width: 132px;
-  min-width: 106px;
-  text-overflow: ellipsis;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+}
+
+.sp-grid-legend {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #fb923c;
+  background: rgba(249, 115, 22, 0.14);
+  border: 1px solid rgba(251, 146, 60, 0.35);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* Step 1: 3 Chapter Tabs */
+.sp-chapter-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sp-ch-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(148, 163, 184, 0.26);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
   cursor: pointer;
-  outline: none;
-  transition: border-color 0.16s, background-color 0.16s;
+  transition: transform 0.12s, border-color 0.16s, background 0.16s;
 }
-.stage-select:focus {
-  border-color: #fbbf24;
-  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25);
+.sp-ch-tab strong {
+  font-size: 0.78rem;
+  font-weight: 900;
+  white-space: nowrap;
 }
-.stage-select option,
-.stage-select optgroup {
-  background: #0f172a;
+.sp-ch-tab small {
+  font-size: 0.62rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.sp-ch-tab.ch-1.active {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(30, 41, 59, 0.94));
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
+}
+.sp-ch-tab.ch-2.active {
+  border-color: #34d399;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.3), rgba(14, 165, 233, 0.22));
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.32);
+}
+.sp-ch-tab.ch-3.active {
+  border-color: #fde047;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(236, 72, 153, 0.26));
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(253, 224, 71, 0.38);
+}
+.sp-ch-tab.locked {
+  opacity: 0.5;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.sp-ch-tab.shake-locked {
+  animation: shakeX 0.32s ease;
+}
+
+/* Chapter Preview Strip */
+.sp-preview-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+.sp-preview-strip.ch-2 {
+  border-color: rgba(52, 211, 153, 0.48);
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.35), rgba(15, 23, 42, 0.88));
+}
+.sp-preview-strip.ch-3 {
+  border-color: rgba(253, 224, 71, 0.56);
+  background: linear-gradient(135deg, rgba(127, 29, 29, 0.35), rgba(59, 7, 100, 0.35));
+}
+
+.sp-preview-svg {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sp-preview-info strong {
+  font-size: 0.82rem;
+  font-weight: 900;
   color: #f8fafc;
 }
-.stage-select option:disabled {
+.sp-preview-info span {
+  font-size: 0.67rem;
+  color: #cbd5e1;
+}
+
+/* Step 2: 5x6 Visual Stage Grid (All 30 Stages at a Glance!) */
+.sp-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sp-stage-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 2px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1.4px solid rgba(56, 189, 248, 0.36);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.96));
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.14s, background 0.14s;
+}
+.sp-stage-cell:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #7dd3fc;
+}
+.sp-stage-cell:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.sp-stage-grid.ch-2 .sp-stage-cell:not(.locked) {
+  border-color: rgba(52, 211, 153, 0.42);
+}
+.sp-stage-grid.ch-3 .sp-stage-cell:not(.locked) {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.sp-stage-cell.elite:not(.locked) {
+  border-color: rgba(251, 146, 60, 0.6);
+  background: linear-gradient(180deg, rgba(124, 45, 18, 0.42), rgba(15, 23, 42, 0.96));
+}
+
+.sp-stage-cell.boss:not(.locked) {
+  border-color: #fde047;
+  background: linear-gradient(180deg, rgba(180, 83, 9, 0.55), rgba(88, 28, 135, 0.55));
+}
+
+.sp-stage-cell.cleared:not(.selected) {
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+.sp-stage-cell.selected {
+  border-width: 2px;
+  border-color: #fde047 !important;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.45), rgba(245, 158, 11, 0.4)) !important;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.5);
+}
+
+.sp-stage-cell.locked {
+  opacity: 0.42;
+  border-color: rgba(100, 116, 139, 0.25);
+  background: rgba(15, 23, 42, 0.65);
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.sp-cell-num {
+  font-size: 0.82rem;
+  font-weight: 900;
+  line-height: 1.1;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.sp-cell-ico {
+  font-style: normal;
+  font-size: 0.66rem;
+}
+
+.sp-cell-rank {
+  font-size: 0.56rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+.sp-stage-cell.locked .sp-cell-rank {
   color: #64748b;
 }
 
@@ -4288,24 +4586,30 @@ input {
     width: 40px;
     height: 40px;
   }
-  .nick-meta-row .id-tag {
-    font-size: 0.65rem;
+  .nick-label-col {
+    gap: 3px;
+  }
+  .nick-label-col .id-tag {
+    font-size: 0.7rem;
   }
   .rank-title-pill {
-    font-size: 0.6rem;
-    padding: 1px 6px;
+    font-size: 0.62rem;
+    padding: 1.5px 6px;
   }
-  .nick-input-wrap #input-nickname {
-    font-size: 0.9rem;
+  .profile-nick-input {
+    font-size: 0.92rem;
+    padding: 8px 8px;
+    min-width: 64px;
   }
-  .stage-select-wrap {
-    padding-left: 6px;
+  .stage-picker-trigger {
+    padding: 6px 7px;
+    min-width: 78px;
   }
-  .stage-select {
-    font-size: 0.68rem;
-    padding: 5px 19px 5px 6px;
-    min-width: 96px;
-    max-width: 112px;
+  .sp-trig-lbl {
+    font-size: 0.58rem;
+  }
+  .sp-trig-val {
+    font-size: 0.69rem;
   }
   .setup-campaign-bar {
     padding: 8px 9px;
@@ -4322,8 +4626,18 @@ input {
   .setup-camp-meta span {
     font-size: 0.64rem;
   }
-  .setup-stage-select {
-    max-width: 116px;
+  .sp-stage-grid {
+    gap: 5px;
+  }
+  .sp-stage-cell {
+    min-height: 41px;
+    padding: 5px 2px;
+  }
+  .sp-cell-num {
+    font-size: 0.78rem;
+  }
+  .sp-cell-rank {
+    font-size: 0.53rem;
   }
   .celebration-title {
     font-size: 1.2rem;
@@ -4332,28 +4646,44 @@ input {
 
 @media (max-width: 390px) {
   .profile-row {
-    gap: 6px;
-    padding: 6px 7px;
+    gap: 5px;
+    padding: 6px 6px;
   }
   .rank-badge-slot {
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
   }
   .rank-badge-svg {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
-  .nick-meta-row .id-tag {
-    display: none;
+  .nick-label-col .id-tag {
+    font-size: 0.64rem;
   }
-  .nick-input-wrap #input-nickname {
+  .rank-title-pill {
+    font-size: 0.57rem;
+    padding: 1px 5px;
+  }
+  .profile-nick-input {
     font-size: 0.84rem;
+    padding: 7px 6px;
+    min-width: 56px;
   }
-  .stage-select {
+  .stage-picker-trigger {
+    min-width: 68px;
+    padding: 5px 5px;
+  }
+  .sp-trig-lbl {
+    font-size: 0.54rem;
+  }
+  .sp-trig-val {
     font-size: 0.63rem;
-    min-width: 86px;
-    max-width: 98px;
-    padding: 5px 16px 5px 5px;
+  }
+  .stage-picker-card {
+    padding: 13px 10px;
+  }
+  .sp-stage-cell {
+    min-height: 38px;
   }
 }
